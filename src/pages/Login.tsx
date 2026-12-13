@@ -28,8 +28,10 @@ export function Login() {
       toast.success(`Bem-vindo(a), ${user.name}!`);
       if (user.role === 'SUPER_ADMIN') {
         navigate('/admin/painel', { replace: true });
-      } else {
+      } else if (user.role === 'WHITE_LABEL_ADMIN' || user.role === 'REFERRAL_PARTNER') {
         navigate('/parceiro/painel', { replace: true });
+      } else {
+        navigate('/cliente/painel', { replace: true });
       }
     } catch (error) {
       toast.error(
@@ -158,7 +160,7 @@ export function Login() {
           <div className="mt-8 text-center">
             <p className="text-sm text-slate-600">Ainda não tem uma conta?</p>
             <Link
-              to="/#planos"
+              to="/cadastro"
               className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-brand-navy/80 bg-white px-5 text-sm font-bold text-brand-navy transition-colors hover:bg-brand-navy hover:text-white"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" />

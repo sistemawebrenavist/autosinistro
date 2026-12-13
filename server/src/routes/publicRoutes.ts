@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../config/database';
+import { lookupCnpj } from '../services/brasilApiService';
 
 const router = Router();
 
@@ -226,6 +227,18 @@ router.post('/validate-coupon', async (req, res, next) => {
         discountValue: Number(coupon.discountValue),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Consulta pública de CNPJ via BrasilAPI para autopreenchimento no cadastro PJ.
+ */
+router.get('/cnpj/:cnpj', async (req, res, next) => {
+  try {
+    const result = await lookupCnpj(req.params.cnpj);
+    res.json(result);
   } catch (err) {
     next(err);
   }

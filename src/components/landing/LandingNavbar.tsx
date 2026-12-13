@@ -22,7 +22,12 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const dashboardRoute = user?.role === 'SUPER_ADMIN' ? '/admin/painel' : '/parceiro/painel';
+  const dashboardRoute =
+    user?.role === 'SUPER_ADMIN'
+      ? '/admin/painel'
+      : user?.role === 'WHITE_LABEL_ADMIN' || user?.role === 'REFERRAL_PARTNER'
+        ? '/parceiro/painel'
+        : '/cliente/painel';
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">

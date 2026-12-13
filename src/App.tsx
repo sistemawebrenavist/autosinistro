@@ -7,6 +7,8 @@ import { BrandProvider } from '@/contexts/BrandContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { LandingPage } from '@/pages/LandingPage';
 import { Login } from '@/pages/Login';
+import { Register } from '@/pages/Register';
+import { PainelCliente } from '@/pages/PainelCliente';
 
 // Super Admin (12 módulos consolidados)
 import { PainelGeral } from '@/pages/admin/PainelGeral';
@@ -65,9 +67,13 @@ function ProtectedRoute({
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return (
-      <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin/painel' : '/parceiro/painel'} replace />
-    );
+    const dest =
+      user.role === 'SUPER_ADMIN'
+        ? '/admin/painel'
+        : user.role === 'WHITE_LABEL_ADMIN' || user.role === 'REFERRAL_PARTNER'
+          ? '/parceiro/painel'
+          : '/cliente/painel';
+    return <Navigate to={dest} replace />;
   }
 
   return <>{children}</>;
@@ -86,6 +92,15 @@ export function App() {
             <Routes>
               <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/cadastro" element={<Register />} />
+              <Route
+                path="/cliente/painel"
+                element={
+                  <ProtectedRoute allowedRoles={['CLIENT_ADMIN', 'CLIENT_USER', 'SUPER_ADMIN']}>
+                    <PainelCliente />
+                  </ProtectedRoute>
+                }
+              />
 
               <Route
                 path="/admin"
