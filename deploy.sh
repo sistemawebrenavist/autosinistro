@@ -52,7 +52,7 @@ echo -e "${GREEN}✓ Imagem Docker compilada com sucesso.${NC}"
 
 echo -e "\n${YELLOW}[4/6] Reiniciando container autosinistros-api (:3003)...${NC}"
 docker rm -f autosinistros-api 2>/dev/null || true
-docker compose up -d --remove-orphans --force-recreate
+docker compose -p autosinistros up -d --force-recreate
 echo -e "${GREEN}✓ Container iniciado.${NC}"
 
 echo -e "\n${YELLOW}[5/6] Aplicando migrações Prisma no banco autosinistros_production...${NC}"

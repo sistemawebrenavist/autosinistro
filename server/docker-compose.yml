@@ -1,3 +1,5 @@
+name: autosinistros
+
 services:
   autosinistros-api:
     container_name: autosinistros-api
