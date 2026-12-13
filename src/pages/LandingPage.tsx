@@ -310,39 +310,43 @@ export function LandingPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-4">
             <div className="relative z-10 lg:col-span-5">
-              <span className="inline-flex items-center rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-red">
+              <span className="inline-flex items-center rounded-full bg-[#FCE4E6] px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-red">
                 Consulta Veicular
               </span>
 
-              <h1 className="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight text-brand-navy sm:text-5xl">
-                Procurando um veículo seminovo?
+              <h1 className="mt-4 text-[34px] font-black leading-[1.08] tracking-tight text-brand-navy sm:text-[44px]">
+                Procurando um veículo
+                <br />
+                seminovo?
               </h1>
 
-              <p className="mt-3 text-2xl font-extrabold leading-[1.18] tracking-tight text-brand-red sm:text-[34px]">
-                Nunca compre carro usado sem consultar a{' '}
+              <p className="mt-3 text-[26px] font-black leading-[1.12] tracking-tight text-brand-red sm:text-[32px]">
+                Nunca compre carro usado
+                <br className="hidden sm:inline" /> sem consultar a{' '}
                 <span className="relative inline-block">
                   {brand.siteName}.
                   <svg
-                    viewBox="0 0 220 12"
+                    viewBox="0 0 220 14"
                     fill="none"
-                    className="pointer-events-none absolute -bottom-1.5 left-0 w-full"
+                    className="pointer-events-none absolute -bottom-2 left-0 w-full"
                     aria-hidden="true"
                   >
                     <path
-                      d="M2 9.5C58 2.5 162 2.5 218 8.5"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      strokeLinecap="round"
+                      d="M3 10.5C64 2.5 154 2.5 217 8.5C154 5.5 64 6.5 3 13.5Z"
+                      fill="currentColor"
                     />
                   </svg>
                 </span>
               </p>
 
-              <div className="mt-6 flex items-stretch gap-3">
-                <span className="w-1 shrink-0 rounded-full bg-brand-red" aria-hidden="true" />
-                <p className="text-base font-medium leading-snug text-brand-navy sm:text-lg">
+              <div className="mt-6 flex items-stretch gap-3.5 pl-1">
+                <span
+                  className="w-1.5 shrink-0 -skew-x-12 rounded-full bg-brand-red"
+                  aria-hidden="true"
+                />
+                <p className="text-[17px] font-extrabold italic leading-[1.22] text-brand-navy sm:text-[20px]">
                   A {brand.siteName} possui{' '}
-                  <strong className="font-bold text-brand-red">milhões de informações</strong> de
+                  <strong className="font-black text-brand-red">milhões de informações</strong> de
                   veículos sinistrados.
                 </p>
               </div>
