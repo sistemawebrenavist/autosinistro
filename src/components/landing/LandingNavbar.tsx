@@ -58,18 +58,18 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
           <Link
             to={user ? dashboardRoute : '/login'}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-slate-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-brand-navy transition-colors hover:border-brand-navy hover:bg-slate-50"
           >
-            <User className="h-4 w-4" aria-hidden="true" />
+            <User className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{user ? 'Meu painel' : 'Entrar'}</span>
           </Link>
           <button
             type="button"
             onClick={onBuyClick}
-            className="rounded-full bg-gradient-to-b from-[#d91734] to-[#b50e28] px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-red/25 transition-all hover:brightness-105 active:scale-[0.98]"
+            className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-transparent bg-gradient-to-b from-[#d91734] to-[#b50e28] px-5 text-sm font-semibold text-white shadow-sm shadow-brand-red/25 transition-all hover:brightness-105 active:scale-[0.98]"
           >
             Comprar Relatório
           </button>
@@ -106,9 +106,9 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
               <Link
                 to={user ? dashboardRoute : '/login'}
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 px-4 py-2.5 text-sm font-semibold text-brand-navy"
+                className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-slate-300 px-4 text-sm font-semibold text-brand-navy"
               >
-                <User className="h-4 w-4" />
+                <User className="h-4 w-4 shrink-0" />
                 <span>{user ? 'Meu painel' : 'Entrar'}</span>
               </Link>
               <button
@@ -117,7 +117,7 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
                   setMobileOpen(false);
                   onBuyClick();
                 }}
-                className="rounded-full bg-brand-red px-4 py-2.5 text-sm font-semibold text-white"
+                className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border border-transparent bg-brand-red px-4 text-sm font-semibold text-white"
               >
                 Comprar Relatório
               </button>
