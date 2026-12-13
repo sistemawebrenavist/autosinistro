@@ -140,8 +140,14 @@ router.get('/catalog', async (req, res, next) => {
       ? products.filter((p) => partnerPriceMap.has(p.id))
       : products;
 
+    const companySetting = await prisma.platformSetting.findUnique({
+      where: { key: 'company' },
+      select: { valueJson: true },
+    });
+
     res.json({
       success: true,
+      company: companySetting?.valueJson ?? null,
       products: filtered.map((p) => ({
         id: p.id,
         code: p.code,

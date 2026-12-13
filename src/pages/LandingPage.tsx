@@ -2,22 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowRight,
   Building2,
   CarFront,
+  Check,
   CheckCircle2,
   Database,
   FileDown,
   FileText,
-  Gavel,
-  Lock,
   Mail,
-  Phone,
+  MessageCircle,
   Search,
-  ShieldAlert,
   ShieldCheck,
   Tag,
+  User,
+  X,
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -48,37 +47,114 @@ interface FaqRow {
   answer: string;
 }
 
-const REPORT_ITEMS = [
+const VERIFICATIONS_COL_1 = [
+  'Histórico de venda direta / remarketing (seguradoras)',
+  'Histórico de operação/uso como viatura policial (PM, PC, PF, GM)',
+  'Histórico de ex-frota pública',
+  'Histórico de ex-frota de locadora',
+  'Histórico de ex-frota de entidade religiosa',
+  'Histórico de ex-frota de segurança privada',
+  'Histórico de venda direta / remarketing por bancos / financeiras',
+  'Histórico de comercialização em lojas de salvados',
+  'Histórico de restrição para emissão de apólice de seguros',
+  'Histórico de boletins de roubo e furto e ocorrências diversas',
+  'Histórico de notificação/oferta em edital eletrônico de leilão',
+  'Histórico de acidentes de trânsito',
+  'Histórico de acidentes de trânsito detalhado',
+  'Indenização integral por cia seguradora',
+  'Histórico de danos e avarias',
+  'Suspeita de chassi adulterado',
+  'Histórico de alguns proprietários pagantes do DPVAT',
+  'Veículo utilizado para cometimento de crimes',
+];
+
+const VERIFICATIONS_COL_2 = [
+  'Histórico de recuperado de sinistro (BRF)',
+  'Histórico de sinistro recuperado (ACT)',
+  'Histórico de KM',
+  'Histórico de laudo cautelar',
+  'Histórico de frota de empresa privada',
+  'Indicador de exposição a sinistro e integridade de componentes',
+  'Banco de imagens de flagrantes de trânsito',
+  'Histórico de atendimento a sinistros',
+  'Indício de uso como táxi/PCD',
+  'Histórico de demanda judicial básico',
+  'Histórico de demanda judicial detalhado',
+  'Histórico de emissão de certificado de segurança veicular (CSV)',
+  'Histórico de circulação',
+  'Histórico de movimentação / alteração de cadastro',
+  'Verificação de alteração de características',
+  'Indício de grandes frotistas',
+  'BIN Fabril',
+  'Histórico de valor de mercado (FIPE)',
+];
+
+const CATEGORY_CARD_META: Record<
+  CatalogProduct['category'],
   {
+    shortPrefix: string;
+    shortTitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+    bullets: string[];
+  }
+> = {
+  VEHICLE_ESSENTIAL: {
+    shortPrefix: 'Relatório Veicular',
+    shortTitle: 'Essencial',
     icon: CarFront,
-    title: 'Sinistro e Acidente',
-    desc: 'Indícios de colisão, danos estruturais e histórico de acionamento em seguradoras.',
+    bullets: [
+      'Histórico de sinistro',
+      'Roubo e furto',
+      'Leilão',
+      'Gravame e restrições',
+      'Principais alertas',
+    ],
   },
-  {
-    icon: Gavel,
-    title: 'Passagem por Leilão',
-    desc: 'Identifica se o veículo já foi ofertado em leilões de seguradoras, bancos ou frotas.',
+  VEHICLE_COMPLETE: {
+    shortPrefix: 'Relatório Veicular',
+    shortTitle: 'Completo',
+    icon: CarFront,
+    badge: 'Relatório completo com mais de 36 verificações',
+    bullets: [
+      'Todas as consultas do Essencial',
+      'Histórico detalhado de acidentes',
+      'Indenização por seguradora',
+      'Frotas (locadora, pública, privada, etc.)',
+      'Demais 31 verificações exclusivas',
+    ],
   },
-  {
-    icon: AlertTriangle,
-    title: 'Perda Total e Salvado',
-    desc: 'Apontamentos de indenização integral, média ou grande monta e veículos reconstruídos.',
+  CREDIT_PF: {
+    shortPrefix: 'Relatório de Crédito',
+    shortTitle: 'CPF',
+    icon: User,
+    bullets: [
+      'Análise de crédito completa',
+      'Restrições e anotações',
+      'Ações judiciais',
+      'Protestos',
+      'Score e perfil de risco',
+    ],
   },
-  {
-    icon: ShieldAlert,
-    title: 'Roubo e Furto',
-    desc: 'Verifica registros ativos ou histórico de ocorrência e recuperação.',
+  CREDIT_PJ: {
+    shortPrefix: 'Relatório de Crédito',
+    shortTitle: 'CNPJ',
+    icon: Building2,
+    bullets: [
+      'Análise de crédito da empresa',
+      'Restrições e anotações',
+      'Ações judiciais',
+      'Protestos',
+      'Score e perfil de risco',
+    ],
   },
-  {
-    icon: Lock,
-    title: 'Gravame e Restrições',
-    desc: 'Alienação fiduciária, bloqueios judiciais (Renajud) e restrições administrativas.',
-  },
-  {
-    icon: FileText,
-    title: 'Débitos e Documentação',
-    desc: 'Conferência cadastral e indicativos de pendências antes de fechar a compra.',
-  },
+};
+
+const CATEGORY_ORDER: CatalogProduct['category'][] = [
+  'VEHICLE_ESSENTIAL',
+  'VEHICLE_COMPLETE',
+  'CREDIT_PF',
+  'CREDIT_PJ',
 ];
 
 export function LandingPage() {
@@ -92,6 +168,7 @@ export function LandingPage() {
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<ValidatedCoupon | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [sampleModalOpen, setSampleModalOpen] = useState(false);
 
   // Rastreamento de link de indicação (?ref=...)
   useEffect(() => {
@@ -129,10 +206,18 @@ export function LandingPage() {
   const catalogQuery = useQuery({
     queryKey: ['public', 'catalog', window.location.hostname],
     queryFn: async () => {
-      const { data } = await api.get<{ products: CatalogProduct[] }>('/api/public/catalog', {
+      const { data } = await api.get<{
+        products: CatalogProduct[];
+        company?: {
+          legalName?: string;
+          cnpj?: string;
+          supportEmail?: string;
+          supportPhone?: string;
+        } | null;
+      }>('/api/public/catalog', {
         params: { domain: window.location.hostname },
       });
-      return data.products;
+      return data;
     },
   });
 
@@ -199,12 +284,24 @@ export function LandingPage() {
     navigate(`/login?${params.toString()}`);
   };
 
+  const orderedProducts = [...(catalogQuery.data?.products || [])].sort(
+    (a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
+  );
+
+  const companyInfo = catalogQuery.data?.company;
+  const supportEmail = brand.supportEmail || companyInfo?.supportEmail || '';
+  const supportPhone = brand.supportPhone || companyInfo?.supportPhone || '';
+  const whatsappDigits = supportPhone ? supportPhone.replace(/\D/g, '') : '';
+  const whatsappHref = whatsappDigits
+    ? `https://wa.me/55${whatsappDigits}?text=${encodeURIComponent('Olá! Gostaria de solicitar uma proposta empresarial da AutoSinistros.')}`
+    : '#contato';
+
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <LandingNavbar activeSection={activeSection} onBuyClick={scrollToPlans} />
 
       {/* ================================================================
-          1. HERO SECTION (Fiel ao layout oficial)
+          1. HERO SECTION
          ================================================================ */}
       <section
         id="inicio"
@@ -212,7 +309,6 @@ export function LandingPage() {
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-            {/* Coluna Esquerda */}
             <div className="lg:col-span-6">
               <span className="inline-flex items-center rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-red">
                 Consulta Veicular
@@ -251,7 +347,6 @@ export function LandingPage() {
                 </p>
               </div>
 
-              {/* Barra Flutuante de Consulta por Placa */}
               <form
                 onSubmit={handlePlateSubmit}
                 className="mt-7 flex flex-col gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-[0_12px_36px_rgba(11,42,74,0.10)] sm:flex-row sm:items-center sm:rounded-full sm:p-2"
@@ -286,32 +381,19 @@ export function LandingPage() {
               </form>
             </div>
 
-            {/* Coluna Direita — Cartões em leque + SUV */}
             <div className="lg:col-span-6">
               <HeroReportDeck previewPlate={plateInput} />
             </div>
           </div>
 
-          {/* Faixa Flutuante dos 4 Pilares de Confiança */}
+          {/* Faixa dos 4 Pilares de Confiança */}
           <div className="mt-8 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_12px_32px_rgba(11,42,74,0.07)] sm:mt-10 sm:p-6">
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-200">
               {[
-                {
-                  icon: Database,
-                  text: 'Maior base de veículos sinistrados do Brasil',
-                },
-                {
-                  icon: Zap,
-                  text: 'Resultado em segundos',
-                },
-                {
-                  icon: ShieldCheck,
-                  text: 'Informações confiáveis',
-                },
-                {
-                  icon: FileDown,
-                  text: 'Laudo completo para download',
-                },
+                { icon: Database, text: 'Maior base de veículos sinistrados do Brasil' },
+                { icon: Zap, text: 'Resultado em segundos' },
+                { icon: ShieldCheck, text: 'Informações confiáveis' },
+                { icon: FileDown, text: 'Laudo completo para download' },
               ].map((item, idx) => {
                 const Icon = item.icon;
                 return (
@@ -334,62 +416,144 @@ export function LandingPage() {
       </section>
 
       {/* ================================================================
-          2. O QUE TEM NO RELATÓRIO
+          2. O QUE TEM NO RELATÓRIO (36 VERIFICAÇÕES OFICIAIS)
          ================================================================ */}
-      <section id="relatorio" className="border-t border-slate-100 bg-slate-50/60 py-16 sm:py-20">
+      <section id="relatorio" className="border-t border-slate-100 bg-slate-50/50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-red">
-              Transparência antes da compra
-            </span>
-            <h2 className="mt-2 text-2xl font-extrabold text-brand-navy sm:text-3xl">
-              O que você descobre no relatório veicular
-            </h2>
-            <p className="mt-3 text-sm text-slate-600 sm:text-base">
-              Reunimos em segundos os apontamentos mais importantes para você negociar com segurança
-              e evitar prejuízos ocultos.
-            </p>
-          </div>
+          <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+            {/* Coluna Esquerda: Título + CTA + Mini-cards Antes/Depois */}
+            <div className="lg:col-span-4">
+              <span className="inline-flex items-center rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-red">
+                O que tem no relatório
+              </span>
 
-          <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {REPORT_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
-                >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-navy/5 text-brand-red">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+              <h2 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight text-brand-navy sm:text-4xl">
+                Um relatório completo com{' '}
+                <span className="text-brand-red">36 verificações</span> do veículo.
+              </h2>
+
+              <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+                Consulte o histórico do veículo com uma análise profunda em 36 bases de dados,
+                incluindo sinistro, leilão, roubo e furto, frota, seguradoras, demandas judiciais e
+                muito mais.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setSampleModalOpen(true)}
+                className="mt-6 inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#d91734] to-[#b50e28] px-6 py-3 text-sm font-bold text-white shadow-md shadow-brand-red/20 transition-all hover:brightness-105 active:scale-[0.98]"
+              >
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                <span>Ver exemplo de relatório</span>
+              </button>
+
+              {/* Mini-cards inclinados Antes / Depois */}
+              <div className="relative mt-8 flex items-end justify-center sm:justify-start">
+                <div className="relative z-10 w-44 -rotate-[6deg] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="rounded bg-brand-navy px-2 py-0.5 text-center text-[7px] font-bold text-white">
+                    RELATÓRIO VEICULAR COMPLETO
                   </div>
-                  <h3 className="mt-4 text-base font-bold text-brand-navy">{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.desc}</p>
+                  <div className="mt-1.5 flex items-center justify-between gap-1">
+                    <span className="flex-1 rounded border border-brand-navy bg-slate-50 py-0.5 text-center font-mono text-xs font-extrabold text-slate-900">
+                      {plateInput || 'ABC1D23'}
+                    </span>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white">
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  </div>
+                  <div className="relative mt-1.5 overflow-hidden rounded-lg">
+                    <span className="absolute left-1 top-1 rounded bg-brand-red px-1.5 py-0.5 text-[6.5px] font-bold uppercase text-white">
+                      Antes (Sinistro)
+                    </span>
+                    <img
+                      src="/landing/car-before-crash.jpg"
+                      alt="Antes do reparo"
+                      className="h-20 w-full object-cover"
+                    />
+                  </div>
                 </div>
-              );
-            })}
+
+                <div className="-ml-6 mb-2 w-40 rotate-[3deg] rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                  <div className="rounded bg-emerald-600 px-2 py-0.5 text-center text-[7px] font-bold uppercase text-white">
+                    Depois (Reconstruído)
+                  </div>
+                  <img
+                    src="/landing/car-after-rebuilt.jpg"
+                    alt="Depois reconstruído"
+                    className="mt-1.5 h-20 w-full rounded-lg object-cover"
+                  />
+                  <div className="mt-1.5 space-y-1">
+                    <div className="h-1.5 w-3/4 rounded bg-slate-200" />
+                    <div className="h-1.5 w-1/2 rounded bg-slate-100" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Coluna Direita: Card branco com as 36 verificações em 2 colunas */}
+            <div className="lg:col-span-8">
+              <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-[0_12px_36px_rgba(11,42,74,0.06)] sm:p-8">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
+                  <ul className="space-y-2.5">
+                    {VERIFICATIONS_COL_1.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 text-[13px] font-medium text-slate-800">
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-brand-navy text-white">
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <ul className="space-y-2.5">
+                    {VERIFICATIONS_COL_2.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 text-[13px] font-medium text-slate-800">
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-brand-navy text-white">
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ================================================================
-          3. PLANOS E PREÇOS (100% dinâmico do PostgreSQL)
+          3. PLANOS E PREÇOS (4 CARDS OFICIAIS — PREÇOS DO POSTGRESQL)
          ================================================================ */}
-      <section id="planos" className="py-16 sm:py-20">
+      <section id="planos" className="bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-red">
-              Planos e preços
-            </span>
-            <h2 className="mt-2 text-2xl font-extrabold text-brand-navy sm:text-3xl">
-              Escolha o relatório ideal para sua consulta
+            <h2 className="text-3xl font-extrabold text-brand-navy sm:text-4xl">
+              Planos{' '}
+              <span className="relative inline-block">
+                e
+                <svg
+                  viewBox="0 0 60 10"
+                  fill="none"
+                  className="pointer-events-none absolute -bottom-1 left-1/2 w-14 -translate-x-1/2 text-brand-red"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 7C18 2 42 2 58 7"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>{' '}
+              Preços
             </h2>
             <p className="mt-3 text-sm text-slate-600 sm:text-base">
-              Pagamento rápido via Pix ou cartão de crédito com liberação imediata do laudo em PDF.
+              Escolha o relatório ideal para a sua necessidade.
             </p>
           </div>
 
           {/* Barra de Placa Selecionada + Cupom de Desconto */}
-          <div className="mx-auto mt-8 flex max-w-3xl flex-col items-stretch justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+          <div className="mx-auto mt-7 flex max-w-3xl flex-col items-stretch justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2 text-sm">
               <CarFront className="h-4 w-4 text-brand-navy" />
               {selectedPlate ? (
@@ -401,7 +565,7 @@ export function LandingPage() {
                 </span>
               ) : (
                 <span className="text-slate-600">
-                  Digite sua placa no topo ou escolha um relatório abaixo.
+                  Digite a placa no topo ou escolha seu relatório abaixo.
                 </span>
               )}
             </div>
@@ -434,13 +598,13 @@ export function LandingPage() {
             </p>
           )}
 
-          {/* Grid dinâmico de produtos */}
+          {/* Grid dos 4 Cards de Planos */}
           <div className="mt-10">
             {catalogQuery.isLoading ? (
               <div className="py-12 text-center text-sm text-slate-500">
                 Carregando planos disponíveis...
               </div>
-            ) : !catalogQuery.data?.length ? (
+            ) : !orderedProducts.length ? (
               <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">
                 <p className="text-sm font-semibold text-slate-900">
                   Catálogo de relatórios em atualização
@@ -451,54 +615,69 @@ export function LandingPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {catalogQuery.data.map((prod) => {
-                  const isFeatured = prod.category === 'VEHICLE_COMPLETE';
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {orderedProducts.map((prod) => {
+                  const meta = CATEGORY_CARD_META[prod.category];
+                  const Icon = meta.icon;
                   const finalPrice = computeDiscountedPrice(prod.price);
                   const hasDiscount = appliedCoupon && finalPrice < prod.price;
+                  const [reais, centavos] = finalPrice
+                    .toFixed(2)
+                    .replace('.', ',')
+                    .split(',');
 
                   return (
                     <div
                       key={prod.id}
-                      className={`relative flex flex-col rounded-2xl border bg-white p-6 transition-shadow ${
-                        isFeatured
-                          ? 'border-brand-red shadow-lg ring-1 ring-brand-red/20'
-                          : 'border-slate-200 shadow-sm hover:shadow-md'
-                      }`}
+                      className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_8px_28px_rgba(11,42,74,0.06)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(11,42,74,0.10)]"
                     >
-                      {isFeatured && (
-                        <span className="absolute -top-3 left-6 rounded-full bg-brand-red px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                          Mais completo
-                        </span>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50/70 text-brand-red">
+                          <Icon className="h-6 w-6" aria-hidden="true" />
+                        </div>
+                        <div className="leading-tight">
+                          <p className="text-xs font-semibold text-slate-600">{meta.shortPrefix}</p>
+                          <h3 className="text-xl font-extrabold text-brand-navy">
+                            {meta.shortTitle}
+                          </h3>
+                        </div>
+                      </div>
+
+                      {meta.badge && (
+                        <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-center text-xs font-bold leading-snug text-brand-red">
+                          {meta.badge}
+                        </div>
                       )}
 
-                      <h3 className="text-lg font-bold text-brand-navy">{prod.name}</h3>
-                      <p className="mt-2 flex-1 text-sm text-slate-600">
-                        {prod.description || 'Consulta completa com emissão imediata em PDF.'}
-                      </p>
+                      <ul className="mt-4 flex-1 space-y-2 text-[13px] font-medium text-slate-700">
+                        {meta.bullets.map((bullet) => (
+                          <li key={bullet} className="flex items-start gap-2">
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 stroke-[2.8]" />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
 
-                      <div className="mt-6 border-t border-slate-100 pt-4">
+                      <div className="mt-6 text-center">
                         {hasDiscount && (
                           <p className="text-xs text-slate-400 line-through tabular-nums">
                             {formatCurrencyBrl(prod.price)}
                           </p>
                         )}
-                        <p className="text-3xl font-extrabold text-brand-navy tabular-nums">
-                          {formatCurrencyBrl(finalPrice)}
-                        </p>
-                        <p className="text-xs text-slate-500">por consulta</p>
+                        <div className="flex items-baseline justify-center gap-0.5 text-brand-navy tabular-nums">
+                          <span className="text-sm font-bold">R$</span>
+                          <span className="text-4xl font-extrabold tracking-tight">{reais}</span>
+                          <span className="text-lg font-extrabold">,{centavos}</span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">por consulta</p>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handleChooseProduct(prod)}
-                        className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-                          isFeatured
-                            ? 'bg-brand-red text-white hover:bg-brand-red-hover'
-                            : 'bg-brand-navy text-white hover:bg-brand-navy-hover'
-                        }`}
+                        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#d91734] to-[#b50e28] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-brand-red/25 transition-all hover:brightness-105 active:scale-[0.98]"
                       >
-                        <span>Comprar relatório</span>
+                        <span>Consultar agora</span>
                         <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
@@ -507,11 +686,30 @@ export function LandingPage() {
               </div>
             )}
           </div>
+
+          {/* Banner "MOSTRE O AUTOSINISTROS DELE." */}
+          <div className="mt-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-red-50/80 px-6 py-5 text-center sm:flex-row sm:text-left">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-red text-white shadow-md shadow-brand-red/25">
+              <CarFront className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <div className="hidden h-10 w-px bg-brand-red/25 sm:block" aria-hidden="true" />
+            <div>
+              <p className="text-lg font-extrabold text-brand-navy sm:text-xl">
+                Vai comprar um veículo seminovo?
+              </p>
+              <p className="text-sm font-semibold text-brand-navy sm:text-base">
+                Peça ao proprietário:{' '}
+                <strong className="font-extrabold uppercase text-brand-red">
+                  “MOSTRE O {brand.siteName.toUpperCase()} DELE.”
+                </strong>
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* ================================================================
-          4. PARA EMPRESAS & PARCEIROS WHITE LABEL
+          4. PARA EMPRESAS E PARCEIROS (BLOCO AZUL-MARINHO)
          ================================================================ */}
       <section id="empresas" className="bg-brand-navy py-16 text-white sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -561,7 +759,9 @@ export function LandingPage() {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <a
-                    href="#contato"
+                    href={whatsappHref}
+                    target={whatsappDigits ? '_blank' : undefined}
+                    rel={whatsappDigits ? 'noreferrer' : undefined}
                     className="inline-flex items-center justify-center rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
                   >
                     Falar com comercial
@@ -574,89 +774,191 @@ export function LandingPage() {
       </section>
 
       {/* ================================================================
-          5. CONTATO, FAQ E RODAPÉ
+          5. DÚVIDAS FREQUENTES (quando houver itens cadastrados no banco)
          ================================================================ */}
-      <section id="contato" className="bg-slate-50/70 py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-brand-red">
-                Atendimento
-              </span>
-              <h2 className="mt-2 text-2xl font-extrabold text-brand-navy">Fale com a equipe</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                Tire dúvidas sobre relatórios veiculares, planos empresariais pós-pagos ou parceria
-                White Label.
-              </p>
-
-              <div className="mt-6 space-y-3 text-sm">
-                {brand.supportEmail && (
-                  <a
-                    href={`mailto:${brand.supportEmail}`}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-slate-800 hover:border-brand-navy"
-                  >
-                    <Mail className="h-5 w-5 text-brand-red" />
-                    <span className="font-medium">{brand.supportEmail}</span>
-                  </a>
-                )}
-                {brand.supportPhone && (
-                  <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-slate-800">
-                    <Phone className="h-5 w-5 text-brand-red" />
-                    <span className="font-medium tabular-nums">
-                      {maskPhone(brand.supportPhone)}
+      {faqQuery.data && faqQuery.data.length > 0 && (
+        <section id="faq" className="border-t border-slate-100 bg-slate-50/60 py-14">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-center text-2xl font-extrabold text-brand-navy">
+              Perguntas Frequentes
+            </h2>
+            <div className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+              {faqQuery.data.map((item) => (
+                <details key={item.id} className="group p-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-navy">
+                    <span>{item.question}</span>
+                    <span className="ml-4 text-brand-red transition-transform group-open:rotate-45">
+                      +
                     </span>
-                  </div>
-                )}
-                {!brand.supportEmail && !brand.supportPhone && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
-                    Os canais oficiais de atendimento aparecerão aqui assim que configurados em
-                    Configurações da Empresa.
-                  </div>
-                )}
+                  </summary>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ================================================================
+          6. RODAPÉ INSTITUCIONAL OFICIAL (#contato)
+         ================================================================ */}
+      <footer id="contato" className="border-t border-slate-200 bg-white pt-10 pb-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-6 pb-8 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-200">
+            <div className="flex items-center">
+              <img
+                src={brand.logoUrl}
+                alt={brand.siteName}
+                className="h-14 w-auto max-w-[240px] object-contain"
+              />
+            </div>
+
+            <div className="text-xs leading-relaxed text-slate-700 lg:pl-6">
+              {companyInfo?.legalName ? (
+                <>
+                  <p>{brand.siteName} é um produto da</p>
+                  <p className="font-bold text-brand-navy">{companyInfo.legalName}</p>
+                  {companyInfo.cnpj && <p className="tabular-nums">CNPJ: {companyInfo.cnpj}</p>}
+                </>
+              ) : (
+                <p className="font-medium text-brand-navy">
+                  {brand.siteName} — Inteligência e Histórico Veicular
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 text-sm lg:pl-6">
+              {supportEmail && (
+                <a
+                  href={`mailto:${supportEmail}`}
+                  className="flex items-center gap-2 font-medium text-brand-navy hover:text-brand-red"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-brand-navy" />
+                  <span className="truncate">{supportEmail}</span>
+                </a>
+              )}
+              {supportPhone && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 text-base font-bold text-brand-navy hover:text-brand-red tabular-nums"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{maskPhone(supportPhone)}</span>
+                </a>
+              )}
+            </div>
+
+            <div className="flex flex-col space-y-1 text-xs font-medium text-brand-navy lg:pl-6">
+              <a href={faqQuery.data?.length ? '#faq' : '#relatorio'} className="hover:text-brand-red">
+                Perguntas Frequentes
+              </a>
+              <a href="#contato" className="hover:text-brand-red">
+                Termos de Uso
+              </a>
+              <a href="#contato" className="hover:text-brand-red">
+                Política de Privacidade (LGPD)
+              </a>
+              <a href="#contato" className="hover:text-brand-red">
+                Política de Cookies
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-600 sm:flex-row">
+            <p className="font-medium text-brand-navy">
+              Consulta de placa &nbsp;•&nbsp; Histórico veicular &nbsp;•&nbsp; Atendemos todo o Brasil
+            </p>
+            <p>© {new Date().getFullYear()} {brand.siteName}. Todos os direitos reservados.</p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modal de Exemplo de Relatório */}
+      {sampleModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[1px]"
+          onClick={() => setSampleModalOpen(false)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-brand-navy">
+                  Exemplo — Relatório Veicular Completo (36 verificações)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Demonstração ilustrativa dos blocos entregues no laudo em PDF
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSampleModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                aria-label="Fechar exemplo"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <div className="bg-brand-red px-3 py-1 text-xs font-bold uppercase text-white">
+                  Antes (Sinistro registrado)
+                </div>
+                <img
+                  src="/landing/car-before-crash.jpg"
+                  alt="Exemplo veículo sinistrado"
+                  className="h-36 w-full object-cover"
+                />
+              </div>
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <div className="bg-emerald-600 px-3 py-1 text-xs font-bold uppercase text-white">
+                  Depois (Reconstruído à venda)
+                </div>
+                <img
+                  src="/landing/car-after-rebuilt.jpg"
+                  alt="Exemplo veículo reconstruído"
+                  className="h-36 w-full object-cover"
+                />
               </div>
             </div>
 
-            <div className="lg:col-span-7">
-              <h3 className="text-lg font-bold text-brand-navy">Dúvidas frequentes</h3>
-              {!faqQuery.data?.length ? (
-                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-                  Nenhuma dúvida frequente publicada ainda.
-                </div>
-              ) : (
-                <div className="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-                  {faqQuery.data.map((item) => (
-                    <details key={item.id} className="group p-5">
-                      <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-navy">
-                        <span>{item.question}</span>
-                        <span className="ml-4 text-brand-red transition-transform group-open:rotate-45">
-                          +
-                        </span>
-                      </summary>
-                      <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{item.answer}</p>
-                    </details>
-                  ))}
-                </div>
-              )}
+            <div className="mt-4 rounded-xl bg-slate-50 p-4 text-xs text-slate-700">
+              <p className="font-bold text-brand-navy">O laudo completo em PDF inclui:</p>
+              <p className="mt-1 leading-relaxed">
+                Identificação fabril (BIN), histórico de sinistros/acidentes, passagens por leilão,
+                indenização integral, histórico de KM, laudo cautelar, ex-frota (locadora, pública,
+                policial, privada), demandas judiciais, restrições de seguro, roubo/furto e tabela
+                FIPE — tudo com código verificador digital.
+              </p>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSampleModalOpen(false)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSampleModalOpen(false);
+                  scrollToPlans();
+                }}
+                className="rounded-lg bg-brand-red px-4 py-2 text-xs font-bold text-white hover:bg-brand-red-hover"
+              >
+                Escolher meu relatório
+              </button>
             </div>
           </div>
         </div>
-      </section>
-
-      <footer className="border-t border-slate-200 bg-white py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <img
-              src={brand.logoUrl}
-              alt={brand.siteName}
-              className="h-14 w-auto max-w-[260px] object-contain"
-            />
-          </div>
-          <p className="text-center text-xs text-slate-500">
-            © {new Date().getFullYear()} {brand.siteName} • Nunca compre veículo seminovo sem nos
-            consultar.
-          </p>
-        </div>
-      </footer>
+      )}
     </div>
   );
 }
