@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth, UserRole } from '@/contexts/AuthContext';
 import { BrandProvider } from '@/contexts/BrandContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { LandingPage } from '@/pages/LandingPage';
 import { Login } from '@/pages/Login';
 
 // Super Admin (12 módulos consolidados)
@@ -73,12 +74,7 @@ function ProtectedRoute({
 }
 
 function RootRedirect() {
-  const { user, isLoading } = useAuth();
-  if (isLoading) return null;
-  if (!user) return <Navigate to="/login" replace />;
-  return (
-    <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin/painel' : '/parceiro/painel'} replace />
-  );
+  return <LandingPage />;
 }
 
 export function App() {

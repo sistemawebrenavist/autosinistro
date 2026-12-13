@@ -94,4 +94,135 @@ router.post('/referral-visit', async (req, res, next) => {
   }
 });
 
+/**
+ * Retorna catálogo público de produtos ativos com preço de venda (nunca expõe custo interno).
+ * Se acessado via domínio próprio de White Label ativo, aplica o preço configurado para aquele parceiro.
+ */
+router.get('/catalog', async (req, res, next) => {
+  try {
+    const domain = String(req.query.domain || '').trim().toLowerCase();
+
+    const partner = domain
+      ? await prisma.partner.findFirst({
+          where: {
+            customDomain: domain,
+            type: 'WHITE_LABEL',
+            operationalStatus: 'ACTIVE',
+          },
+          select: {
+            id: true,
+            productRules: {
+              where: { isEnabled: true },
+              select: { productId: true, salePrice: true },
+            },
+          },
+        })
+      : null;
+
+    const partnerPriceMap = new Map(
+      (partner?.productRules || []).map((r) => [r.productId, Number(r.salePrice)])
+    );
+
+    const products = await prisma.product.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        description: true,
+        category: true,
+        standardPrice: true,
+      },
+      orderBy: { standardPrice: 'asc' },
+    });
+
+    const filtered = partner
+      ? products.filter((p) => partnerPriceMap.has(p.id))
+      : products;
+
+    res.json({
+      success: true,
+      products: filtered.map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        description: p.description,
+        category: p.category,
+        price: partnerPriceMap.get(p.id) ?? Number(p.standardPrice),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Retorna dúvidas frequentes ativas para exibição na Landing Page.
+ */
+router.get('/faq', async (_req, res, next) => {
+  try {
+    const items = await prisma.faqItem.findMany({
+      where: { isActive: true },
+      select: { id: true, question: true, answer: true, category: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    });
+    res.json({ success: true, items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Valida cupom de desconto para prévia na Landing Page (sem expor comissão do parceiro).
+ */
+router.post('/validate-coupon', async (req, res, next) => {
+  try {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    if (!code) {
+      res.status(400).json({ success: false, message: 'Informe um código de cupom.' });
+      return;
+    }
+
+    const coupon = await prisma.coupon.findUnique({
+      where: { code },
+      select: {
+        code: true,
+        discountType: true,
+        discountValue: true,
+        validFrom: true,
+        validUntil: true,
+        maxUses: true,
+        currentUses: true,
+        isActive: true,
+      },
+    });
+
+    const now = new Date();
+    if (
+      !coupon ||
+      !coupon.isActive ||
+      (coupon.validFrom && coupon.validFrom > now) ||
+      (coupon.validUntil && coupon.validUntil < now) ||
+      (coupon.maxUses !== null && coupon.currentUses >= coupon.maxUses)
+    ) {
+      res.status(404).json({
+        success: false,
+        message: 'Cupom inválido, expirado ou esgotado.',
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      coupon: {
+        code: coupon.code,
+        discountType: coupon.discountType,
+        discountValue: Number(coupon.discountValue),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;
