@@ -26,23 +26,23 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex min-h-[88px] max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-[104px] sm:px-6 lg:min-h-[116px] lg:px-8">
+      <div className="mx-auto flex min-h-[84px] max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-[96px] sm:px-6 lg:min-h-[100px] lg:px-8">
         <a href="#inicio" className="flex shrink-0 items-center" aria-label={brand.siteName}>
           <img
             src={brand.logoUrl}
             alt={brand.siteName}
-            className="h-16 w-auto max-w-[260px] object-contain sm:h-20 sm:max-w-[320px] lg:h-24 lg:max-w-[380px]"
+            className="h-14 w-auto max-w-[230px] object-contain sm:h-16 sm:max-w-[270px] lg:h-[68px] lg:max-w-[290px]"
           />
         </a>
 
-        <nav className="hidden items-center gap-7 lg:flex" aria-label="Navegação principal">
+        <nav className="hidden items-center gap-5 xl:gap-7 lg:flex" aria-label="Navegação principal">
           {NAV_LINKS.map((item) => {
             const isActive = activeSection === item.id;
             return (
               <a
                 key={item.id}
                 href={item.href}
-                className={`relative py-1 text-sm font-medium transition-colors ${
+                className={`relative whitespace-nowrap py-1 text-[13px] font-medium transition-colors xl:text-sm ${
                   isActive ? 'text-brand-red' : 'text-slate-700 hover:text-brand-navy'
                 }`}
               >
