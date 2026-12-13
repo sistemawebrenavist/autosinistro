@@ -1,0 +1,31 @@
+-- ============================================================================
+-- Modelo SQL para criação manual do primeiro Super Administrador AutoSinistros
+-- ============================================================================
+-- 1. Gere o hash bcrypt da senha escolhida via Node.js (na pasta server/):
+--    node -e "const b = require('bcryptjs'); console.log(b.hashSync('SUA_SENHA_FORTE', 12));"
+--
+-- 2. Execute o INSERT abaixo no banco autosinistros_production via psql:
+--    psql -U autosinistros_user -d autosinistros_production
+-- ============================================================================
+
+INSERT INTO users (
+  id,
+  name,
+  email,
+  "passwordHash",
+  role,
+  "isActive",
+  "mfaEnabled",
+  "createdAt",
+  "updatedAt"
+) VALUES (
+  gen_random_uuid(),
+  'Nome do Super Administrador',
+  'admin@autosinistros.com.br',
+  '$2a$12$SUBSTITUA_PELO_HASH_BCRYPT_GERADO_NO_PASSO_1',
+  'SUPER_ADMIN',
+  true,
+  false,
+  NOW(),
+  NOW()
+);

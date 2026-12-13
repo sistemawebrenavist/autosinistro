@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "skills": {
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md"
+    },
+    "pdf-report-designer": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/pdf-report-designer/SKILL.md"
+    },
+    "typesafe-ai": {
+      "source": "typesafe-ai/skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/typesafe-ai/SKILL.md"
+    }
+  }
+}

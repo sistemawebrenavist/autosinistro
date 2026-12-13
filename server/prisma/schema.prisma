@@ -1,0 +1,810 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  WHITE_LABEL_ADMIN
+  REFERRAL_PARTNER
+  CLIENT_ADMIN
+  CLIENT_USER
+}
+
+enum PersonType {
+  PF
+  PJ
+}
+
+enum BillingMode {
+  PRE_PAID
+  POST_PAID
+}
+
+enum ClientStatus {
+  ACTIVE
+  SUSPENDED
+  DELINQUENT
+  ARCHIVED
+}
+
+enum PartnerType {
+  WHITE_LABEL
+  INFLUENCER
+  REFERRAL
+}
+
+enum PartnerApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  INFO_REQUESTED
+}
+
+enum PartnerOperationalStatus {
+  ACTIVE
+  SUSPENDED
+  ONBOARDING
+  ARCHIVED
+}
+
+enum ProductCategory {
+  CREDIT_PF
+  CREDIT_PJ
+  VEHICLE_ESSENTIAL
+  VEHICLE_COMPLETE
+}
+
+enum ShareType {
+  PERCENTAGE
+  FIXED
+}
+
+enum QueryOrigin {
+  DIRECT
+  WHITE_LABEL
+  REFERRAL_LINK
+  COUPON
+  API
+}
+
+enum QueryStatus {
+  COMPLETED
+  ERROR
+  CANCELLED
+}
+
+enum OccurrenceCategory {
+  LEILAO
+  PERDA_TOTAL
+  ROUBO_FURTO
+  ACIDENTE_COLISAO
+  ALAGAMENTO
+  RECUPERADO
+  OUTRAS
+}
+
+enum LedgerOwnerType {
+  CLIENT
+  PARTNER
+  PLATFORM
+}
+
+enum LedgerEntryType {
+  RECHARGE
+  QUERY_DEBIT
+  COMMISSION_PENDING
+  COMMISSION_RELEASED
+  PAYOUT_RESERVE
+  PAYOUT_SETTLED
+  PAYOUT_REFUND
+  INVOICE_PAYMENT
+  MANUAL_ADJUSTMENT
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+  FAILED
+}
+
+enum PaymentMethod {
+  PIX
+  CREDIT_CARD
+  INVOICE
+  BANK_TRANSFER
+}
+
+enum InvoiceStatus {
+  OPEN
+  CLOSED
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  IN_ANALYSIS
+  APPROVED
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  ANSWERED
+  CLOSED
+}
+
+enum BankAccountType {
+  CORRENTE
+  POUPANCA
+  PAGAMENTO
+}
+
+enum PixKeyType {
+  CPF
+  CNPJ
+  PHONE
+  EMAIL
+  RANDOM
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole
+  partnerId    String?
+  clientId     String?
+  isActive     Boolean   @default(true)
+  mfaEnabled   Boolean   @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  partner          Partner?         @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  client           Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  accessLogs       AccessLog[]
+  auditLogs        AuditLog[]
+  queries          Query[]
+  ledgerEntries    LedgerEntry[]
+  reviewedPayouts  PayoutRequest[]  @relation("PayoutReviewer")
+  supportMessages  SupportMessage[]
+
+  @@index([email])
+  @@index([role])
+  @@index([partnerId])
+  @@index([clientId])
+  @@map("users")
+}
+
+model AccessLog {
+  id        String   @id @default(uuid())
+  userId    String
+  ipAddress String?
+  userAgent String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("access_logs")
+}
+
+model Partner {
+  id                String                   @id @default(uuid())
+  type              PartnerType
+  approvalStatus    PartnerApprovalStatus
+  operationalStatus PartnerOperationalStatus
+
+  // Dados do responsável
+  responsibleName  String
+  responsibleCpf   String
+  responsibleEmail String
+  responsiblePhone String
+  birthDate        DateTime?
+
+  // Dados da empresa (White Label ou Influenciador PJ)
+  companyLegalName String?
+  companyTradeName String?
+  companyCnpj      String?  @unique
+  legalRepresentative String?
+
+  // Dados comerciais / artísticos (Influenciador)
+  artisticName     String?
+  channelName      String?
+  agencyName       String?
+  category         String?
+  contentSegment   String?
+  profileBio       String?
+
+  // Endereço estruturado (validado via BrasilAPI / CEP)
+  zipCode          String?
+  street           String?
+  number           String?
+  complement       String?
+  neighborhood     String?
+  city             String?
+  state            String?
+
+  // Identidade visual e domínio próprio (White Label)
+  siteName         String?
+  logoUrl          String?
+  primaryColor     String?
+  secondaryColor   String?
+  customDomain     String?  @unique
+  supportEmail     String?
+  supportPhone     String?
+
+  // Dados bancários e Pix
+  bankHolderName   String?
+  bankHolderDoc    String?
+  bankCode         String?
+  bankName         String?
+  bankAgency       String?
+  bankAccount      String?
+  bankAccountType  BankAccountType?
+  pixKeyType       PixKeyType?
+  pixKey           String?
+
+  // Vigência e observações contratuais
+  partnershipStartsAt DateTime?
+  partnershipEndsAt   DateTime?
+  contractNotes       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  clients        Client[]
+  socialChannels PartnerSocialChannel[]
+  productRules   PartnerProductRule[]
+  coupons        Coupon[]
+  referralLinks  ReferralLink[]
+  queries        Query[]
+  ledgerEntries  LedgerEntry[]
+  payoutRequests PayoutRequest[]
+  supportTickets SupportTicket[]
+
+  @@index([type, operationalStatus])
+  @@index([approvalStatus])
+  @@index([customDomain])
+  @@map("partners")
+}
+
+model PartnerSocialChannel {
+  id            String   @id @default(uuid())
+  partnerId     String
+  networkType   String   // INSTAGRAM, YOUTUBE, TIKTOK, FACEBOOK, SITE, BLOG, OUTRA
+  channelName   String
+  profileUrl    String
+  username      String?
+  followersCount Int?
+  avgViews      Int?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId])
+  @@map("partner_social_channels")
+}
+
+model Client {
+  id              String       @id @default(uuid())
+  personType      PersonType
+  document        String       @unique // CPF ou CNPJ somente dígitos
+  name            String       // Nome completo ou Razão Social
+  tradeName       String?
+  email           String       @unique
+  phone           String?
+  responsibleName String?
+
+  // Endereço estruturado (validado via BrasilAPI / CEP)
+  zipCode         String?
+  street          String?
+  number          String?
+  complement      String?
+  neighborhood    String?
+  city            String?
+  state           String?
+
+  // Modalidade comercial
+  billingMode     BillingMode
+  creditLimit     Decimal?     @db.Decimal(12, 2)
+  billingDueDay   Int?         // 1 a 31 (pós-pago)
+  status          ClientStatus
+
+  // Origem comercial
+  partnerId        String?
+  referralCodeUsed String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partner        Partner?              @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  users          User[]
+  productAccess  ClientProductAccess[]
+  apiKeys        ApiKey[]
+  queries        Query[]
+  ledgerEntries  LedgerEntry[]
+  payments       Payment[]
+  invoices       Invoice[]
+
+  @@index([personType, billingMode, status])
+  @@index([partnerId])
+  @@index([document])
+  @@map("clients")
+}
+
+model ApiProvider {
+  id                  String   @id @default(uuid())
+  name                String   @unique
+  baseUrl             String
+  authType            String
+  credentialsRef      String?
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  products    Product[]
+  costHistory ProviderCostHistory[]
+
+  @@map("api_providers")
+}
+
+model ProviderCostHistory {
+  id            String   @id @default(uuid())
+  apiProviderId String
+  productId     String
+  previousCost  Decimal? @db.Decimal(12, 4)
+  newCost       Decimal  @db.Decimal(12, 4)
+  changedById   String?
+  createdAt     DateTime @default(now())
+
+  apiProvider ApiProvider @relation(fields: [apiProviderId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([apiProviderId, createdAt])
+  @@index([productId, createdAt])
+  @@map("provider_cost_history")
+}
+
+model Product {
+  id            String          @id @default(uuid())
+  code          String          @unique
+  name          String
+  description   String?
+  category      ProductCategory
+  internalCost  Decimal         @db.Decimal(12, 4) // CONFIDENCIAL: apenas Super Admin
+  standardPrice Decimal         @db.Decimal(12, 2)
+  apiProviderId String?
+  billingConfig Json?
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  apiProvider    ApiProvider?          @relation(fields: [apiProviderId], references: [id], onDelete: SetNull)
+  clientAccess   ClientProductAccess[]
+  partnerRules   PartnerProductRule[]
+  volumeTiers    VolumeDiscountTier[]
+  costHistory    ProviderCostHistory[]
+  queries        Query[]
+
+  @@index([category, isActive])
+  @@map("products")
+}
+
+model ClientProductAccess {
+  id          String   @id @default(uuid())
+  clientId    String
+  productId   String
+  isEnabled   Boolean  @default(true)
+  customPrice Decimal? @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, productId])
+  @@map("client_product_access")
+}
+
+model PartnerProductRule {
+  id                String    @id @default(uuid())
+  partnerId         String
+  productId         String
+  isEnabled         Boolean   @default(true)
+  salePrice         Decimal   @db.Decimal(12, 2)
+  partnerShareType  ShareType
+  partnerShareValue Decimal   @db.Decimal(12, 4)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, productId])
+  @@map("partner_product_rules")
+}
+
+model PriceCampaign {
+  id              String    @id @default(uuid())
+  name            String
+  description     String?
+  discountType    ShareType
+  discountValue   Decimal   @db.Decimal(12, 4)
+  productIds      String[]
+  startsAt        DateTime
+  endsAt          DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("price_campaigns")
+}
+
+model VolumeDiscountTier {
+  id              String    @id @default(uuid())
+  productId       String
+  minQuantity     Int
+  discountType    ShareType
+  discountValue   Decimal   @db.Decimal(12, 4)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, minQuantity])
+  @@map("volume_discount_tiers")
+}
+
+model Coupon {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  partnerId       String?
+  discountType    ShareType
+  discountValue   Decimal   @db.Decimal(12, 4)
+  commissionType  ShareType?
+  commissionValue Decimal?  @db.Decimal(12, 4)
+  productIds      String[]
+  validFrom       DateTime?
+  validUntil      DateTime?
+  maxUses         Int?
+  currentUses     Int       @default(0)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  partner       Partner?       @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  referralLinks ReferralLink[]
+  queries       Query[]
+
+  @@index([code, isActive])
+  @@index([partnerId])
+  @@map("coupons")
+}
+
+model ReferralLink {
+  id        String   @id @default(uuid())
+  partnerId String
+  slug      String   @unique
+  couponId  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partner Partner         @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  coupon  Coupon?         @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  visits  ReferralVisit[]
+
+  @@index([partnerId])
+  @@map("referral_links")
+}
+
+model ReferralVisit {
+  id             String   @id @default(uuid())
+  referralLinkId String
+  ipAddress      String?
+  userAgent      String?
+  convertedClientId String?
+  createdAt      DateTime @default(now())
+
+  referralLink ReferralLink @relation(fields: [referralLinkId], references: [id], onDelete: Cascade)
+
+  @@index([referralLinkId, createdAt])
+  @@map("referral_visits")
+}
+
+model ApiKey {
+  id              String    @id @default(uuid())
+  clientId        String
+  keyHash         String    @unique
+  keyPrefix       String
+  name            String
+  allowedIps      String[]
+  allowedProducts String[]
+  rateLimitPerMin Int
+  totalCalls      Int       @default(0)
+  lastUsedAt      DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  client Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  logs   ApiLog[]
+
+  @@index([clientId])
+  @@map("api_keys")
+}
+
+model ApiLog {
+  id             String   @id @default(uuid())
+  apiKeyId       String?
+  clientId       String
+  endpoint       String
+  method         String
+  statusCode     Int
+  responseTimeMs Int
+  ipAddress      String?
+  chargedAmount  Decimal  @db.Decimal(12, 2)
+  createdAt      DateTime @default(now())
+
+  apiKey ApiKey? @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, createdAt])
+  @@index([apiKeyId])
+  @@map("api_logs")
+}
+
+model Query {
+  id                    String      @id @default(uuid())
+  clientId              String
+  userId                String?
+  partnerId             String?
+  couponId              String?
+  productId             String
+  origin                QueryOrigin
+  status                QueryStatus
+  targetIdentifier      String      // CPF, CNPJ ou Placa/Chassi
+  vehiclePlate          String?
+  vehicleKey            String?     // Chave normalizada do veículo para contagem sem duplicidade
+  vehicleBrand          String?
+  vehicleModel          String?
+  vehicleYear           Int?
+  city                  String?
+  state                 String?
+  chargedAmount         Decimal     @db.Decimal(12, 2)
+  discountAmount        Decimal     @db.Decimal(12, 2)
+  partnerShareAmount    Decimal     @db.Decimal(12, 2)
+  platformRevenueAmount Decimal     @db.Decimal(12, 2) // CONFIDENCIAL: apenas Super Admin
+  internalCostSnapshot  Decimal     @db.Decimal(12, 4) // CONFIDENCIAL: apenas Super Admin
+  resultPayload         Json?
+  errorData             Json?
+  createdAt             DateTime    @default(now())
+
+  client      Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  partner     Partner?          @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  coupon      Coupon?           @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  product     Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  occurrences QueryOccurrence[]
+
+  @@index([createdAt])
+  @@index([clientId, createdAt])
+  @@index([partnerId, createdAt])
+  @@index([productId, createdAt])
+  @@index([state, city])
+  @@index([vehicleBrand, vehicleModel, vehicleYear])
+  @@index([vehicleKey])
+  @@map("queries")
+}
+
+model QueryOccurrence {
+  id         String             @id @default(uuid())
+  queryId    String
+  vehicleKey String
+  category   OccurrenceCategory
+  details    String?
+  createdAt  DateTime           @default(now())
+
+  query Query @relation(fields: [queryId], references: [id], onDelete: Cascade)
+
+  @@unique([queryId, category])
+  @@index([category, vehicleKey])
+  @@map("query_occurrences")
+}
+
+model LedgerEntry {
+  id              String          @id @default(uuid())
+  ownerType       LedgerOwnerType
+  clientId        String?
+  partnerId       String?
+  entryType       LedgerEntryType
+  amount          Decimal         @db.Decimal(12, 2)
+  balanceAfter    Decimal         @db.Decimal(12, 2)
+  description     String
+  referenceType   String?
+  referenceId     String?
+  createdByUserId String?
+  createdAt       DateTime        @default(now())
+
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  partner   Partner? @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  createdBy User?    @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([ownerType, clientId, createdAt])
+  @@index([ownerType, partnerId, createdAt])
+  @@index([entryType])
+  @@map("ledger_entries")
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  clientId       String
+  orderNsu       String        @unique
+  transactionNsu String?
+  method         PaymentMethod
+  amount         Decimal       @db.Decimal(12, 2)
+  paidAmount     Decimal?      @db.Decimal(12, 2)
+  status         PaymentStatus
+  checkoutUrl    String?
+  invoiceId      String?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  client  Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, status])
+  @@index([orderNsu])
+  @@map("payments")
+}
+
+model Invoice {
+  id           String        @id @default(uuid())
+  clientId     String
+  cycleStart   DateTime
+  cycleEnd     DateTime
+  dueDate      DateTime
+  totalQueries Int
+  totalAmount  Decimal       @db.Decimal(12, 2)
+  status       InvoiceStatus
+  checkoutUrl  String?
+  paidAt       DateTime?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  client   Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([clientId, status])
+  @@index([dueDate])
+  @@map("invoices")
+}
+
+model PayoutRequest {
+  id               String       @id @default(uuid())
+  protocol         String       @unique
+  partnerId        String
+  amount           Decimal      @db.Decimal(12, 2)
+  bankSnapshotJson Json
+  status           PayoutStatus
+  receiptUrl       String?
+  notes            String?
+  rejectionReason  String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  paidAt           DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  partner    Partner @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  reviewedBy User?   @relation("PayoutReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([partnerId, status])
+  @@index([status, createdAt])
+  @@map("payout_requests")
+}
+
+model MarketingAsset {
+  id            String   @id @default(uuid())
+  title         String
+  category      String
+  imageUrl      String
+  suggestedCopy String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([category, isActive])
+  @@map("marketing_assets")
+}
+
+model SupportTicket {
+  id        String              @id @default(uuid())
+  protocol  String              @unique
+  partnerId String
+  subject   String
+  status    SupportTicketStatus
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  partner  Partner          @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+
+  @@index([partnerId, status])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String   @id @default(uuid())
+  ticketId  String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+model FaqItem {
+  id        String   @id @default(uuid())
+  question  String
+  answer    String
+  category  String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("faq_items")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  action       String
+  entityType   String
+  entityId     String
+  previousData Json?
+  newData      Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model PlatformSetting {
+  key             String   @id
+  valueJson       Json
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+
+  @@map("platform_settings")
+}
