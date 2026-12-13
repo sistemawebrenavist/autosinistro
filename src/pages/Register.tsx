@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import {
   Building2,
   Eye,
@@ -46,6 +47,9 @@ export function Register() {
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [loadingCnpj, setLoadingCnpj] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const turnstileSiteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY || '';
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
 
   const handleLookupCnpj = async () => {
     const digits = onlyDigits(document);
@@ -95,6 +99,10 @@ export function Register() {
       toast.warning('Aceite os Termos de Uso e Política de Privacidade para continuar.');
       return;
     }
+    if (turnstileSiteKey && !turnstileToken) {
+      toast.warning('Aguarde a conclusão da verificação de segurança do Cloudflare.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -107,6 +115,7 @@ export function Register() {
         password,
         referralCode: referralCode.trim() || null,
         domain: window.location.hostname,
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
 
       localStorage.setItem(AUTH_TOKEN_KEY, data.token);
@@ -114,6 +123,8 @@ export function Register() {
       toast.success(`Conta criada com sucesso! Bem-vindo(a), ${data.user.name}.`);
       navigate('/cliente/painel', { replace: true });
     } catch (err) {
+      setTurnstileToken('');
+      turnstileRef.current?.reset();
       toast.error(getFriendlyErrorMessage(err, 'Não foi possível concluir seu cadastro agora.'));
     } finally {
       setSubmitting(false);
@@ -330,9 +341,22 @@ export function Register() {
               </span>
             </label>
 
+            {turnstileSiteKey && (
+              <div className="flex justify-center pt-1">
+                <Turnstile
+                  ref={turnstileRef}
+                  siteKey={turnstileSiteKey}
+                  onSuccess={(token) => setTurnstileToken(token)}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                  options={{ theme: 'light', size: 'normal', action: 'register' }}
+                />
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (Boolean(turnstileSiteKey) && !turnstileToken)}
               className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#d91734] to-[#b50e28] px-4 text-sm font-bold text-white shadow-md shadow-brand-red/25 transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
             >
               {submitting ? (

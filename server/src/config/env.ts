@@ -12,6 +12,8 @@ const envSchema = z.object({
   INFINITEPAY_HANDLE: z.string().optional(),
   INFINITEPAY_WEBHOOK_SECRET: z.string().optional(),
   BRASILAPI_BASE_URL: z.string().url().optional(),
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+  TURNSTILE_ALLOWED_HOSTNAMES: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

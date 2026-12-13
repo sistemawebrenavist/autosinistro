@@ -6,6 +6,7 @@ import { prisma } from '../config/database';
 import { env } from '../config/env';
 import { AuthenticatedRequest, requireAuth } from '../middlewares/authMiddleware';
 import { recordAudit } from '../services/auditService';
+import { verifyTurnstileToken } from '../services/turnstileService';
 import { isValidCnpj, isValidCpf, onlyDigits } from '../validators/addressValidator';
 
 const router = Router();
@@ -13,17 +14,25 @@ const router = Router();
 const loginSchema = z.object({
   email: z.string().email('Informe um e-mail válido.'),
   password: z.string().min(1, 'Informe sua senha.'),
+  turnstileToken: z.string().optional().nullable(),
 });
 
-router.post('/login', async (req, res) => {
-  const parsed = loginSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({
-      success: false,
-      message: parsed.error.issues[0]?.message || 'Dados de acesso inválidos.',
+router.post('/login', async (req, res, next) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Dados de acesso inválidos.',
+      });
+      return;
+    }
+
+    await verifyTurnstileToken({
+      token: parsed.data.turnstileToken,
+      expectedAction: 'login',
+      remoteIp: req.ip,
     });
-    return;
-  }
 
   const email = parsed.data.email.trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { email } });
@@ -70,18 +79,21 @@ router.post('/login', async (req, res) => {
     { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
   );
 
-  res.json({
-    success: true,
-    token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      partnerId: user.partnerId,
-      clientId: user.clientId,
-    },
-  });
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        partnerId: user.partnerId,
+        clientId: user.clientId,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -161,6 +173,7 @@ const registerSchema = z
     password: z.string().min(8, 'A senha deve ter pelo menos 8 caracteres.'),
     referralCode: z.string().trim().optional().nullable(),
     domain: z.string().trim().toLowerCase().optional().nullable(),
+    turnstileToken: z.string().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.personType === 'PF' && !isValidCpf(data.document)) {
@@ -191,6 +204,12 @@ router.post('/register', async (req, res, next) => {
     }
 
     const d = parsed.data;
+    await verifyTurnstileToken({
+      token: d.turnstileToken,
+      expectedAction: 'register',
+      remoteIp: req.ip,
+    });
+
     const email = d.email.trim().toLowerCase();
 
     const [existingUser, existingClient] = await Promise.all([

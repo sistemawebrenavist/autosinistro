@@ -20,7 +20,7 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<AuthUser>;
+  login: (email: string, password: string, turnstileToken?: string) => Promise<AuthUser>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -53,10 +53,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, turnstileToken?: string) => {
     const { data } = await api.post<{ token: string; user: AuthUser }>('/api/auth/login', {
       email,
       password,
+      ...(turnstileToken ? { turnstileToken } : {}),
     });
     localStorage.setItem(AUTH_TOKEN_KEY, data.token);
     setUser(data.user);

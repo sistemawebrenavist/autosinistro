@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Lock, LogIn, User, UserPlus, X } from 'lucide-react';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBrand } from '@/contexts/BrandContext';
@@ -17,14 +18,21 @@ export function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
+  const turnstileSiteKey = import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY || '';
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
+    if (turnstileSiteKey && !turnstileToken) {
+      toast.warning('Aguarde a conclusão da verificação de segurança do Cloudflare.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const user = await login(email.trim(), password);
+      const user = await login(email.trim(), password, turnstileToken || undefined);
       toast.success(`Bem-vindo(a), ${user.name}!`);
       if (user.role === 'SUPER_ADMIN') {
         navigate('/admin/painel', { replace: true });
@@ -34,6 +42,8 @@ export function Login() {
         navigate('/cliente/painel', { replace: true });
       }
     } catch (error) {
+      setTurnstileToken('');
+      turnstileRef.current?.reset();
       toast.error(
         getFriendlyErrorMessage(
           error,
@@ -143,9 +153,22 @@ export function Login() {
               </button>
             </div>
 
+            {turnstileSiteKey && (
+              <div className="flex justify-center pt-1">
+                <Turnstile
+                  ref={turnstileRef}
+                  siteKey={turnstileSiteKey}
+                  onSuccess={(token) => setTurnstileToken(token)}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                  options={{ theme: 'light', size: 'normal', action: 'login' }}
+                />
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (Boolean(turnstileSiteKey) && !turnstileToken)}
               className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-b from-[#d91734] to-[#b50e28] px-4 text-base font-bold text-white shadow-md shadow-brand-red/25 transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
             >
               {submitting ? (
