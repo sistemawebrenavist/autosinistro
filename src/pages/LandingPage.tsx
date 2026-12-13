@@ -308,8 +308,8 @@ export function LandingPage() {
         className="relative overflow-hidden bg-gradient-to-b from-white via-slate-50/40 to-white pb-14 pt-8 sm:pb-20 sm:pt-12"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-            <div className="lg:col-span-6">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-4">
+            <div className="relative z-10 lg:col-span-5">
               <span className="inline-flex items-center rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-red">
                 Consulta Veicular
               </span>
@@ -381,7 +381,7 @@ export function LandingPage() {
               </form>
             </div>
 
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-7 lg:-mr-6">
               <HeroReportDeck previewPlate={plateInput} />
             </div>
           </div>
