@@ -648,7 +648,7 @@ export function LandingPage() {
             <img
               src={brand.logoUrl}
               alt={brand.siteName}
-              className="h-8 w-auto max-w-[150px] object-contain"
+              className="h-14 w-auto max-w-[260px] object-contain"
             />
           </div>
           <p className="text-center text-xs text-slate-500">

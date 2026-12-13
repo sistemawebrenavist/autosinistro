@@ -13,7 +13,7 @@ export interface BrandAppearance {
 
 const DEFAULT_APPEARANCE: BrandAppearance = {
   siteName: 'AutoSinistros',
-  logoUrl: '/logo-autosinistros.jpeg',
+  logoUrl: '/logo-autosinistros.png',
   primaryColor: '#0b2a4a',
   secondaryColor: '#c8102e',
   isWhiteLabel: false,

@@ -26,12 +26,12 @@ export function LandingNavbar({ activeSection, onBuyClick }: LandingNavbarProps)
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-[88px] max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-[104px] sm:px-6 lg:min-h-[116px] lg:px-8">
         <a href="#inicio" className="flex shrink-0 items-center" aria-label={brand.siteName}>
           <img
             src={brand.logoUrl}
             alt={brand.siteName}
-            className="h-11 w-auto max-w-[210px] object-contain sm:h-12"
+            className="h-16 w-auto max-w-[260px] object-contain sm:h-20 sm:max-w-[320px] lg:h-24 lg:max-w-[380px]"
           />
         </a>
 

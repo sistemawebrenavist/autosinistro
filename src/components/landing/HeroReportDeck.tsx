@@ -172,12 +172,12 @@ export function HeroReportDeck({ previewPlate }: HeroReportDeckProps) {
         </div>
       </div>
 
-      {/* SUV Azul-Marinho em primeiro plano à direita */}
-      <div className="pointer-events-none relative z-20 -mt-20 ml-auto w-[78%] sm:-mt-40 sm:w-[68%] md:-mt-44">
+      {/* SUV Azul-Marinho em primeiro plano à direita (PNG com fundo transparente) */}
+      <div className="pointer-events-none relative z-20 -mt-20 ml-auto w-[80%] sm:-mt-36 sm:w-[70%] md:-mt-40">
         <img
-          src="/landing/hero-suv.jpg"
+          src="/landing/hero-suv.png"
           alt="SUV azul-marinho seminovo"
-          className="w-full object-contain mix-blend-multiply drop-shadow-[0_18px_22px_rgba(11,42,74,0.22)]"
+          className="w-full object-contain drop-shadow-[0_18px_22px_rgba(11,42,74,0.28)]"
         />
       </div>
     </div>
