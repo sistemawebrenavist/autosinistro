@@ -30,26 +30,70 @@ router.use(
 // 1. PAINEL DE CONTROLE DO PARCEIRO
 // ============================================================================
 
+function resolvePartnerPeriod(period?: string): { from: Date; to: Date } {
+  const now = new Date();
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+  const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+
+  switch (period) {
+    case '7d': {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 6);
+      return { from: startOfDay(d), to: endOfDay(now) };
+    }
+    case '30d': {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 29);
+      return { from: startOfDay(d), to: endOfDay(now) };
+    }
+    case 'last_month':
+      return {
+        from: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+        to: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999),
+      };
+    case 'this_year':
+      return { from: new Date(now.getFullYear(), 0, 1), to: endOfDay(now) };
+    case 'this_month':
+    default:
+      return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: endOfDay(now) };
+  }
+}
+
+function calcPartnerTrendPct(current: number, previous: number): number | null {
+  if (!previous || previous <= 0) return null;
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+}
+
 router.get('/dashboard', async (req: AuthenticatedRequest, res, next) => {
   try {
     const partnerId = req.auth!.partnerId!;
+    const periodParam = req.query.period ? String(req.query.period) : 'this_month';
+    const { from, to } = resolvePartnerPeriod(periodParam);
+    const spanMs = Math.max(to.getTime() - from.getTime(), 86400000);
+    const prevRange = { gte: new Date(from.getTime() - spanMs), lte: new Date(from.getTime() - 1) };
+
     const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
     const [
       partner,
       balances,
-      monthQueries,
+      periodQueries,
+      prevPeriodQueries,
       totalClients,
       activeClients,
-      newClientsMonth,
+      newClientsPeriod,
+      prevNewClientsPeriod,
       creditQueries,
       vehicleQueries,
       referralQueries,
       whiteLabelQueries,
       visitsCount,
       sixMonthRaw,
+      intelligence,
+      marketingAssets,
+      primaryLink,
+      answeredTicketsCount,
     ] = await Promise.all([
       prisma.partner.findUnique({
         where: { id: partnerId },
@@ -60,21 +104,29 @@ router.get('/dashboard', async (req: AuthenticatedRequest, res, next) => {
           artisticName: true,
           responsibleName: true,
           customDomain: true,
+          logoUrl: true,
         },
       }),
       getPartnerBalances(partnerId),
       prisma.query.aggregate({
-        where: { partnerId, status: 'COMPLETED', createdAt: { gte: monthStart } },
+        where: { partnerId, status: 'COMPLETED', createdAt: { gte: from, lte: to } },
+        _count: { id: true },
+        _sum: { chargedAmount: true, partnerShareAmount: true },
+      }),
+      prisma.query.aggregate({
+        where: { partnerId, status: 'COMPLETED', createdAt: prevRange },
         _count: { id: true },
         _sum: { chargedAmount: true, partnerShareAmount: true },
       }),
       prisma.client.count({ where: { partnerId, status: { not: 'ARCHIVED' } } }),
       prisma.client.count({ where: { partnerId, status: 'ACTIVE' } }),
-      prisma.client.count({ where: { partnerId, createdAt: { gte: monthStart } } }),
+      prisma.client.count({ where: { partnerId, createdAt: { gte: from, lte: to } } }),
+      prisma.client.count({ where: { partnerId, createdAt: prevRange } }),
       prisma.query.count({
         where: {
           partnerId,
           status: 'COMPLETED',
+          createdAt: { gte: from, lte: to },
           product: { category: { in: ['CREDIT_PF', 'CREDIT_PJ'] } },
         },
       }),
@@ -82,20 +134,43 @@ router.get('/dashboard', async (req: AuthenticatedRequest, res, next) => {
         where: {
           partnerId,
           status: 'COMPLETED',
+          createdAt: { gte: from, lte: to },
           product: { category: { in: ['VEHICLE_ESSENTIAL', 'VEHICLE_COMPLETE'] } },
         },
       }),
       prisma.query.count({
-        where: { partnerId, status: 'COMPLETED', origin: { in: ['REFERRAL_LINK', 'COUPON'] } },
+        where: {
+          partnerId,
+          status: 'COMPLETED',
+          createdAt: { gte: from, lte: to },
+          origin: { in: ['REFERRAL_LINK', 'COUPON'] },
+        },
       }),
       prisma.query.count({
-        where: { partnerId, status: 'COMPLETED', origin: 'WHITE_LABEL' },
+        where: {
+          partnerId,
+          status: 'COMPLETED',
+          createdAt: { gte: from, lte: to },
+          origin: 'WHITE_LABEL',
+        },
       }),
       prisma.referralVisit.count({ where: { referralLink: { partnerId } } }),
       prisma.query.findMany({
         where: { partnerId, status: 'COMPLETED', createdAt: { gte: sixMonthsAgo } },
         select: { createdAt: true, chargedAmount: true, partnerShareAmount: true },
       }),
+      getVehicleIntelligence({ partnerId, from, to }),
+      prisma.marketingAsset.findMany({
+        where: { isActive: true },
+        orderBy: { createdAt: 'desc' },
+        take: 3,
+        select: { id: true, title: true, category: true, imageUrl: true, suggestedCopy: true },
+      }),
+      prisma.referralLink.findFirst({
+        where: { partnerId, isActive: true },
+        select: { slug: true },
+      }),
+      prisma.supportTicket.count({ where: { partnerId, status: 'ANSWERED' } }),
     ]);
 
     const monthlySeriesMap = new Map<
@@ -105,7 +180,8 @@ router.get('/dashboard', async (req: AuthenticatedRequest, res, next) => {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
+      const rawLabel = d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+      const label = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
       monthlySeriesMap.set(key, { month: label, queries: 0, revenue: 0, partnerShare: 0 });
     }
 
@@ -124,28 +200,53 @@ router.get('/dashboard', async (req: AuthenticatedRequest, res, next) => {
       where: { partnerId, status: 'COMPLETED' },
     });
 
+    const periodQueriesCount = periodQueries._count.id;
+    const periodTotalGenerated = Number(periodQueries._sum.chargedAmount || 0);
+    const periodPartnerShare = Number(periodQueries._sum.partnerShareAmount || 0);
+
+    const totalOccurrences = intelligence.occurrences.reduce((acc, o) => acc + o.count, 0);
+    const vehiclesWithOccurrencesPct =
+      intelligence.totalDistinctVehicles > 0
+        ? Math.min(100, Number(((totalOccurrences / intelligence.totalDistinctVehicles) * 100).toFixed(0)))
+        : 0;
+
     res.json({
       success: true,
       dashboard: {
         partner,
+        alertsCount: answeredTicketsCount,
+        primaryReferralCode: primaryLink?.slug || null,
         updatedAt: new Date().toISOString(),
         financial: {
-          monthTotalGenerated: Number(monthQueries._sum.chargedAmount || 0),
-          monthPartnerShare: Number(monthQueries._sum.partnerShareAmount || 0),
+          monthTotalGenerated: periodTotalGenerated,
+          monthPartnerShare: periodPartnerShare,
           availableBalance: balances.availableBalance,
           totalPaid: balances.totalPaid,
         },
+        trends: {
+          generatedPct: calcPartnerTrendPct(periodTotalGenerated, Number(prevPeriodQueries._sum.chargedAmount || 0)),
+          partnerSharePct: calcPartnerTrendPct(periodPartnerShare, Number(prevPeriodQueries._sum.partnerShareAmount || 0)),
+          queriesPct: calcPartnerTrendPct(periodQueriesCount, prevPeriodQueries._count.id),
+          newClientsPct: calcPartnerTrendPct(newClientsPeriod, prevNewClientsPeriod),
+        },
         production: {
-          monthQueries: monthQueries._count.id,
+          monthQueries: periodQueriesCount,
           totalClients,
           activeClients,
-          newClientsMonth,
+          newClientsMonth: newClientsPeriod,
           creditQueries,
           vehicleQueries,
           referralQueries,
           whiteLabelQueries,
+          referralPct: periodQueriesCount > 0 ? Number(((referralQueries / periodQueriesCount) * 100).toFixed(1)) : 0,
+          whiteLabelPct: periodQueriesCount > 0 ? Number(((whiteLabelQueries / periodQueriesCount) * 100).toFixed(1)) : 0,
         },
         monthlySeries: Array.from(monthlySeriesMap.values()),
+        intelligence: {
+          ...intelligence,
+          vehiclesWithOccurrencesPct,
+        },
+        marketingAssets,
         funnel: {
           visits: visitsCount,
           signups: totalClients,

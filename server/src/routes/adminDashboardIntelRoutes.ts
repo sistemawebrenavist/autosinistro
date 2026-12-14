@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { SupportTicketStatus } from '@prisma/client';
+import { ProductCategory, Prisma, QueryOrigin, SupportTicketStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/database';
 import { AuthenticatedRequest, requireAuth, requireRoles } from '../middlewares/authMiddleware';
@@ -25,12 +25,12 @@ function resolvePeriod(period?: string, fromStr?: string, toStr?: string): { fro
     }
     case '7d': {
       const d = new Date(now);
-      d.setDate(d.getDate() - 7);
+      d.setDate(d.getDate() - 6);
       return { from: startOfDay(d), to: endOfDay(now) };
     }
     case '30d': {
       const d = new Date(now);
-      d.setDate(d.getDate() - 30);
+      d.setDate(d.getDate() - 29);
       return { from: startOfDay(d), to: endOfDay(now) };
     }
     case 'this_month':
@@ -47,22 +47,67 @@ function resolvePeriod(period?: string, fromStr?: string, toStr?: string): { fro
         from: fromStr ? new Date(fromStr) : undefined,
         to: toStr ? new Date(toStr) : undefined,
       };
-    default:
-      return {};
+    default: {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 29);
+      return { from: startOfDay(d), to: endOfDay(now) };
+    }
   }
 }
 
+function calcTrendPct(current: number, previous: number): number | null {
+  if (!previous || previous <= 0) return null;
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+}
+
+const VALID_CATEGORIES = new Set<string>(['CREDIT_PF', 'CREDIT_PJ', 'VEHICLE_ESSENTIAL', 'VEHICLE_COMPLETE']);
+const VALID_ORIGINS = new Set<string>(['DIRECT', 'WHITE_LABEL', 'REFERRAL_LINK', 'COUPON', 'API']);
+
 router.get('/dashboard', async (req, res, next) => {
   try {
+    const periodParam = req.query.period ? String(req.query.period) : '30d';
     const { from, to } = resolvePeriod(
-      req.query.period ? String(req.query.period) : undefined,
+      periodParam,
       req.query.from ? String(req.query.from) : undefined,
       req.query.to ? String(req.query.to) : undefined
     );
+    const categoryParam = req.query.category ? String(req.query.category) : '';
+    const originParam = req.query.origin ? String(req.query.origin) : '';
+
     const createdAt = from || to ? { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } : undefined;
+
+    let prevCreatedAt: { gte: Date; lte: Date } | undefined;
+    if (from && to) {
+      const spanMs = Math.max(to.getTime() - from.getTime(), 86400000);
+      prevCreatedAt = {
+        gte: new Date(from.getTime() - spanMs),
+        lte: new Date(from.getTime() - 1),
+      };
+    }
+
+    const baseQueryWhere: Prisma.QueryWhereInput = {
+      status: 'COMPLETED',
+      ...(createdAt ? { createdAt } : {}),
+      ...(VALID_CATEGORIES.has(categoryParam)
+        ? { product: { category: categoryParam as ProductCategory } }
+        : {}),
+      ...(VALID_ORIGINS.has(originParam) ? { origin: originParam as QueryOrigin } : {}),
+    };
+
+    const prevQueryWhere: Prisma.QueryWhereInput | null = prevCreatedAt
+      ? {
+          status: 'COMPLETED',
+          createdAt: prevCreatedAt,
+          ...(VALID_CATEGORIES.has(categoryParam)
+            ? { product: { category: categoryParam as ProductCategory } }
+            : {}),
+          ...(VALID_ORIGINS.has(originParam) ? { origin: originParam as QueryOrigin } : {}),
+        }
+      : null;
 
     const [
       queryAgg,
+      prevQueryAgg,
       activeClients,
       pfClients,
       pjClients,
@@ -75,9 +120,12 @@ router.get('/dashboard', async (req, res, next) => {
       receivables,
       recentActivities,
       intelligence,
+      periodQueriesForCharts,
+      openTicketsCount,
+      pendingPayoutsCount,
     ] = await Promise.all([
       prisma.query.aggregate({
-        where: { status: 'COMPLETED', ...(createdAt ? { createdAt } : {}) },
+        where: baseQueryWhere,
         _count: { id: true },
         _sum: {
           chargedAmount: true,
@@ -86,6 +134,18 @@ router.get('/dashboard', async (req, res, next) => {
           internalCostSnapshot: true,
         },
       }),
+      prevQueryWhere
+        ? prisma.query.aggregate({
+            where: prevQueryWhere,
+            _count: { id: true },
+            _sum: {
+              chargedAmount: true,
+              platformRevenueAmount: true,
+              partnerShareAmount: true,
+              internalCostSnapshot: true,
+            },
+          })
+        : Promise.resolve(null),
       prisma.client.count({ where: { status: 'ACTIVE' } }),
       prisma.client.count({ where: { personType: 'PF', status: { not: 'ARCHIVED' } } }),
       prisma.client.count({ where: { personType: 'PJ', status: { not: 'ARCHIVED' } } }),
@@ -108,9 +168,15 @@ router.get('/dashboard', async (req, res, next) => {
         _sum: { totalAmount: true },
       }),
       prisma.query.findMany({
-        where: createdAt ? { createdAt } : {},
+        where: {
+          ...(createdAt ? { createdAt } : {}),
+          ...(VALID_CATEGORIES.has(categoryParam)
+            ? { product: { category: categoryParam as ProductCategory } }
+            : {}),
+          ...(VALID_ORIGINS.has(originParam) ? { origin: originParam as QueryOrigin } : {}),
+        },
         orderBy: { createdAt: 'desc' },
-        take: 15,
+        take: 10,
         include: {
           client: { select: { name: true } },
           product: { select: { name: true } },
@@ -118,22 +184,159 @@ router.get('/dashboard', async (req, res, next) => {
         },
       }),
       getVehicleIntelligence({ from, to }),
+      prisma.query.findMany({
+        where: baseQueryWhere,
+        select: {
+          createdAt: true,
+          chargedAmount: true,
+          productId: true,
+          partnerId: true,
+          product: { select: { name: true, category: true } },
+          partner: { select: { id: true, type: true, siteName: true, artisticName: true, responsibleName: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.supportTicket.count({ where: { status: 'OPEN' } }),
+      prisma.payoutRequest.count({ where: { status: { in: ['REQUESTED', 'IN_ANALYSIS'] } } }),
     ]);
 
     const totalQueries = queryAgg._count.id;
+    const grossRevenue = Number(queryAgg._sum.chargedAmount || 0);
+    const platformRevenue = Number(queryAgg._sum.platformRevenueAmount || 0);
+    const partnerCommissions = Number(queryAgg._sum.partnerShareAmount || 0);
     const internalCost = Number(queryAgg._sum.internalCostSnapshot || 0);
+
+    // 1. Série de faturamento (diária para períodos curtos, mensal para ano)
+    const useMonthlyBuckets = periodParam === 'this_year';
+    const revenueMap = new Map<string, { label: string; dailyRevenue: number; cumulativeRevenue: number }>();
+
+    if (useMonthlyBuckets) {
+      const year = new Date().getFullYear();
+      const maxMonth = new Date().getMonth();
+      for (let m = 0; m <= maxMonth; m++) {
+        const d = new Date(year, m, 1);
+        const key = `${year}-${String(m + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+        revenueMap.set(key, { label: label.charAt(0).toUpperCase() + label.slice(1), dailyRevenue: 0, cumulativeRevenue: 0 });
+      }
+    } else if (from && to) {
+      const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+      const end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+      let safety = 0;
+      while (cursor <= end && safety < 62) {
+        const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+        const label = `${String(cursor.getDate()).padStart(2, '0')}/${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+        revenueMap.set(key, { label, dailyRevenue: 0, cumulativeRevenue: 0 });
+        cursor.setDate(cursor.getDate() + 1);
+        safety++;
+      }
+    }
+
+    for (const q of periodQueriesForCharts) {
+      const key = useMonthlyBuckets
+        ? `${q.createdAt.getFullYear()}-${String(q.createdAt.getMonth() + 1).padStart(2, '0')}`
+        : `${q.createdAt.getFullYear()}-${String(q.createdAt.getMonth() + 1).padStart(2, '0')}-${String(q.createdAt.getDate()).padStart(2, '0')}`;
+      const bucket = revenueMap.get(key);
+      if (bucket) {
+        bucket.dailyRevenue = Number((bucket.dailyRevenue + Number(q.chargedAmount)).toFixed(2));
+      }
+    }
+
+    let runningTotal = 0;
+    const revenueSeries = Array.from(revenueMap.values()).map((item) => {
+      runningTotal = Number((runningTotal + item.dailyRevenue).toFixed(2));
+      return {
+        label: item.label,
+        dailyRevenue: item.dailyRevenue,
+        cumulativeRevenue: runningTotal,
+      };
+    });
+
+    // 2. Consultas por Produto
+    const productMap = new Map<string, { productId: string; name: string; category: string; count: number }>();
+    for (const q of periodQueriesForCharts) {
+      const existing = productMap.get(q.productId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        productMap.set(q.productId, {
+          productId: q.productId,
+          name: q.product.name,
+          category: q.product.category,
+          count: 1,
+        });
+      }
+    }
+    const queriesByProduct = Array.from(productMap.values())
+      .map((p) => ({
+        ...p,
+        percentage: totalQueries > 0 ? Number(((p.count / totalQueries) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    // 3. Produção dos White Labels
+    const wlMap = new Map<string, { partnerId: string; name: string; queries: number; revenue: number }>();
+    for (const q of periodQueriesForCharts) {
+      if (q.partner && q.partner.type === 'WHITE_LABEL') {
+        const name = q.partner.siteName || q.partner.artisticName || q.partner.responsibleName;
+        const existing = wlMap.get(q.partner.id);
+        if (existing) {
+          existing.queries += 1;
+          existing.revenue = Number((existing.revenue + Number(q.chargedAmount)).toFixed(2));
+        } else {
+          wlMap.set(q.partner.id, {
+            partnerId: q.partner.id,
+            name,
+            queries: 1,
+            revenue: Number(q.chargedAmount),
+          });
+        }
+      }
+    }
+    const sortedWl = Array.from(wlMap.values()).sort((a, b) => b.queries - a.queries);
+    const maxWlQueries = sortedWl[0]?.queries || 1;
+    const topWl = sortedWl.slice(0, 5).map((item) => ({
+      ...item,
+      percentage: Number(((item.queries / maxWlQueries) * 100).toFixed(1)),
+    }));
+    if (sortedWl.length > 5) {
+      const others = sortedWl.slice(5).reduce(
+        (acc, cur) => ({ queries: acc.queries + cur.queries, revenue: acc.revenue + cur.revenue }),
+        { queries: 0, revenue: 0 }
+      );
+      topWl.push({
+        partnerId: 'others',
+        name: 'Outros',
+        queries: others.queries,
+        revenue: Number(others.revenue.toFixed(2)),
+        percentage: Number(((others.queries / maxWlQueries) * 100).toFixed(1)),
+      });
+    }
+
+    // 4. Participação Financeira (Plataforma vs Parceiros)
+    const shareDenominator = platformRevenue + partnerCommissions;
+    const platformPct = shareDenominator > 0 ? Number(((platformRevenue / shareDenominator) * 100).toFixed(1)) : 0;
+    const partnerPct = shareDenominator > 0 ? Number(((partnerCommissions / shareDenominator) * 100).toFixed(1)) : 0;
 
     res.json({
       success: true,
       dashboard: {
+        alertsCount: openTicketsCount + pendingPayoutsCount,
         financial: {
-          grossRevenue: Number(queryAgg._sum.chargedAmount || 0),
-          platformRevenue: Number(queryAgg._sum.platformRevenueAmount || 0),
-          partnerCommissions: Number(queryAgg._sum.partnerShareAmount || 0),
+          grossRevenue,
+          platformRevenue,
+          partnerCommissions,
           payoutsPaid: Number(payoutsPaid._sum.amount || 0),
           payoutsPending: Number(payoutsPending._sum.amount || 0),
           queryInternalCosts: internalCost,
           avgQueryCost: totalQueries > 0 ? Number((internalCost / totalQueries).toFixed(4)) : 0,
+        },
+        trends: {
+          grossRevenuePct: calcTrendPct(grossRevenue, Number(prevQueryAgg?._sum.chargedAmount || 0)),
+          platformRevenuePct: calcTrendPct(platformRevenue, Number(prevQueryAgg?._sum.platformRevenueAmount || 0)),
+          partnerCommissionsPct: calcTrendPct(partnerCommissions, Number(prevQueryAgg?._sum.partnerShareAmount || 0)),
+          internalCostPct: calcTrendPct(internalCost, Number(prevQueryAgg?._sum.internalCostSnapshot || 0)),
+          totalQueriesPct: calcTrendPct(totalQueries, prevQueryAgg?._count.id || 0),
         },
         operational: {
           totalQueries,
@@ -145,6 +348,18 @@ router.get('/dashboard', async (req, res, next) => {
           activeWhiteLabels,
           activeReferrals,
           receivablesAmount: Number(receivables._sum.totalAmount || 0),
+        },
+        charts: {
+          revenueSeries,
+          queriesByProduct,
+          whiteLabelProduction: topWl,
+          financialShare: {
+            totalRevenue: grossRevenue,
+            platformAmount: platformRevenue,
+            partnerAmount: partnerCommissions,
+            platformPct,
+            partnerPct,
+          },
         },
         recentActivities: recentActivities.map((q) => ({
           id: q.id,
