@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import {
   BankAccountType,
@@ -7,6 +9,7 @@ import {
   PixKeyType,
   Prisma,
   ShareType,
+  UserRole,
 } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../config/database';
@@ -22,6 +25,29 @@ import {
 const router = Router();
 
 router.use(requireAuth, requireRoles('SUPER_ADMIN'));
+
+function generateInitialPassword(length = 12): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '@#$%&*';
+  const all = upper + lower + digits + symbols;
+
+  const pick = (chars: string) => chars[crypto.randomInt(0, chars.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < length) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+function partnerRoleForType(type: PartnerType): UserRole {
+  return type === 'WHITE_LABEL' ? 'WHITE_LABEL_ADMIN' : 'REFERRAL_PARTNER';
+}
 
 const partnerSchema = z
   .object({
@@ -61,6 +87,7 @@ const partnerSchema = z
     pixKeyType: z.nativeEnum(PixKeyType).optional().nullable(),
     pixKey: z.string().trim().optional().nullable(),
     contractNotes: z.string().trim().optional().nullable(),
+    initialPassword: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (!isValidCpf(data.responsibleCpf)) {
@@ -92,6 +119,9 @@ router.get('/partners', async (req, res, next) => {
         ...(operationalStatus ? { operationalStatus } : {}),
       },
       include: {
+        users: {
+          select: { id: true, email: true, role: true, isActive: true, lastLoginAt: true },
+        },
         socialChannels: true,
         productRules: {
           include: {
@@ -121,52 +151,89 @@ router.post('/partners', async (req: AuthenticatedRequest, res, next) => {
 
     const d = parsed.data;
     const addr = d.address;
+    const normalizedEmail = d.responsibleEmail.trim().toLowerCase();
 
-    const partner = await prisma.partner.create({
-      data: {
-        type: d.type,
-        approvalStatus: d.approvalStatus ?? 'APPROVED',
-        operationalStatus: d.operationalStatus ?? 'ACTIVE',
-        responsibleName: d.responsibleName,
-        responsibleCpf: d.responsibleCpf,
-        responsibleEmail: d.responsibleEmail.trim().toLowerCase(),
-        responsiblePhone: d.responsiblePhone,
-        birthDate: d.birthDate ? new Date(d.birthDate) : null,
-        companyLegalName: d.companyLegalName || null,
-        companyTradeName: d.companyTradeName || null,
-        companyCnpj: d.companyCnpj || null,
-        legalRepresentative: d.legalRepresentative || null,
-        artisticName: d.artisticName || null,
-        channelName: d.channelName || null,
-        agencyName: d.agencyName || null,
-        category: d.category || null,
-        contentSegment: d.contentSegment || null,
-        profileBio: d.profileBio || null,
-        zipCode: addr?.zipCode || null,
-        street: addr?.street || null,
-        number: addr?.number || null,
-        complement: addr?.complement || null,
-        neighborhood: addr?.neighborhood || null,
-        city: addr?.city || null,
-        state: addr?.state || null,
-        siteName: d.siteName || null,
-        logoUrl: d.logoUrl || null,
-        primaryColor: d.primaryColor || null,
-        secondaryColor: d.secondaryColor || null,
-        customDomain: d.customDomain || null,
-        supportEmail: d.supportEmail || null,
-        supportPhone: d.supportPhone || null,
-        bankHolderName: d.bankHolderName || null,
-        bankHolderDoc: d.bankHolderDoc || null,
-        bankCode: d.bankCode || null,
-        bankName: d.bankName || null,
-        bankAgency: d.bankAgency || null,
-        bankAccount: d.bankAccount || null,
-        bankAccountType: d.bankAccountType ?? null,
-        pixKeyType: d.pixKeyType ?? null,
-        pixKey: d.pixKey || null,
-        contractNotes: d.contractNotes || null,
-      },
+    if (d.initialPassword && d.initialPassword.length < 8) {
+      res.status(400).json({
+        success: false,
+        message: 'A senha inicial deve ter pelo menos 8 caracteres (ou deixe em branco para gerar automaticamente).',
+      });
+      return;
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      res.status(409).json({
+        success: false,
+        message: 'Já existe uma conta de acesso cadastrada com este e-mail. Use outro e-mail para o responsável.',
+      });
+      return;
+    }
+
+    const plainPassword = d.initialPassword?.trim() || generateInitialPassword(12);
+    const passwordHash = await bcrypt.hash(plainPassword, 12);
+    const assignedRole = partnerRoleForType(d.type);
+
+    const partner = await prisma.$transaction(async (tx) => {
+      const createdPartner = await tx.partner.create({
+        data: {
+          type: d.type,
+          approvalStatus: d.approvalStatus ?? 'APPROVED',
+          operationalStatus: d.operationalStatus ?? 'ACTIVE',
+          responsibleName: d.responsibleName,
+          responsibleCpf: d.responsibleCpf,
+          responsibleEmail: normalizedEmail,
+          responsiblePhone: d.responsiblePhone,
+          birthDate: d.birthDate ? new Date(d.birthDate) : null,
+          companyLegalName: d.companyLegalName || null,
+          companyTradeName: d.companyTradeName || null,
+          companyCnpj: d.companyCnpj || null,
+          legalRepresentative: d.legalRepresentative || null,
+          artisticName: d.artisticName || null,
+          channelName: d.channelName || null,
+          agencyName: d.agencyName || null,
+          category: d.category || null,
+          contentSegment: d.contentSegment || null,
+          profileBio: d.profileBio || null,
+          zipCode: addr?.zipCode || null,
+          street: addr?.street || null,
+          number: addr?.number || null,
+          complement: addr?.complement || null,
+          neighborhood: addr?.neighborhood || null,
+          city: addr?.city || null,
+          state: addr?.state || null,
+          siteName: d.siteName || null,
+          logoUrl: d.logoUrl || null,
+          primaryColor: d.primaryColor || null,
+          secondaryColor: d.secondaryColor || null,
+          customDomain: d.customDomain || null,
+          supportEmail: d.supportEmail || null,
+          supportPhone: d.supportPhone || null,
+          bankHolderName: d.bankHolderName || null,
+          bankHolderDoc: d.bankHolderDoc || null,
+          bankCode: d.bankCode || null,
+          bankName: d.bankName || null,
+          bankAgency: d.bankAgency || null,
+          bankAccount: d.bankAccount || null,
+          bankAccountType: d.bankAccountType ?? null,
+          pixKeyType: d.pixKeyType ?? null,
+          pixKey: d.pixKey || null,
+          contractNotes: d.contractNotes || null,
+        },
+      });
+
+      await tx.user.create({
+        data: {
+          name: createdPartner.responsibleName,
+          email: normalizedEmail,
+          passwordHash,
+          role: assignedRole,
+          isActive: true,
+          partnerId: createdPartner.id,
+        },
+      });
+
+      return createdPartner;
     });
 
     await recordAudit({
@@ -174,12 +241,129 @@ router.post('/partners', async (req: AuthenticatedRequest, res, next) => {
       action: 'PARTNER_CREATED',
       entityType: 'Partner',
       entityId: partner.id,
-      newData: partner,
+      newData: {
+        partnerId: partner.id,
+        type: partner.type,
+        siteName: partner.siteName,
+        responsibleEmail: normalizedEmail,
+        accessRole: assignedRole,
+      },
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
 
-    res.status(201).json({ success: true, partner });
+    res.status(201).json({
+      success: true,
+      partner,
+      credentials: {
+        email: normalizedEmail,
+        initialPassword: plainPassword,
+        role: assignedRole,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/partners/:id/reset-access', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const partner = await prisma.partner.findUnique({
+      where: { id: req.params.id },
+      include: { users: { take: 1 } },
+    });
+
+    if (!partner) {
+      res.status(404).json({ success: false, message: 'Parceiro não encontrado.' });
+      return;
+    }
+
+    const customPassword =
+      typeof req.body?.password === 'string' && req.body.password.trim().length > 0
+        ? req.body.password.trim()
+        : null;
+
+    if (customPassword && customPassword.length < 8) {
+      res.status(400).json({
+        success: false,
+        message: 'A senha deve ter pelo menos 8 caracteres.',
+      });
+      return;
+    }
+
+    const plainPassword = customPassword || generateInitialPassword(12);
+    const passwordHash = await bcrypt.hash(plainPassword, 12);
+    const normalizedEmail = partner.responsibleEmail.trim().toLowerCase();
+    const assignedRole = partnerRoleForType(partner.type);
+
+    const existingLinkedUser = partner.users[0];
+    let created = false;
+    let accessEmail = normalizedEmail;
+
+    if (existingLinkedUser) {
+      await prisma.user.update({
+        where: { id: existingLinkedUser.id },
+        data: {
+          passwordHash,
+          isActive: true,
+          role: assignedRole,
+        },
+      });
+      accessEmail = existingLinkedUser.email;
+    } else {
+      const conflict = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+      if (conflict && conflict.partnerId && conflict.partnerId !== partner.id) {
+        res.status(409).json({
+          success: false,
+          message: 'O e-mail deste parceiro já está vinculado a outra conta no sistema.',
+        });
+        return;
+      }
+
+      if (conflict) {
+        await prisma.user.update({
+          where: { id: conflict.id },
+          data: {
+            passwordHash,
+            isActive: true,
+            partnerId: partner.id,
+            role: assignedRole,
+          },
+        });
+      } else {
+        await prisma.user.create({
+          data: {
+            name: partner.responsibleName,
+            email: normalizedEmail,
+            passwordHash,
+            role: assignedRole,
+            isActive: true,
+            partnerId: partner.id,
+          },
+        });
+        created = true;
+      }
+    }
+
+    await recordAudit({
+      userId: req.auth!.userId,
+      action: created ? 'PARTNER_ACCESS_CREATED' : 'PARTNER_PASSWORD_RESET',
+      entityType: 'Partner',
+      entityId: partner.id,
+      newData: { email: accessEmail, role: assignedRole },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.json({
+      success: true,
+      credentials: {
+        email: accessEmail,
+        initialPassword: plainPassword,
+        role: assignedRole,
+        created,
+      },
+    });
   } catch (err) {
     next(err);
   }

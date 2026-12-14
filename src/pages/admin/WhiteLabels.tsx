@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Edit3, Globe, Loader2, Percent, Plus, Trash2, X } from 'lucide-react';
+import { Building2, Check, Copy, Edit3, Globe, KeyRound, Loader2, Percent, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getFriendlyErrorMessage } from '@/services/api';
 import { AddressCepField, AddressValue } from '@/components/common/AddressCepField';
@@ -52,6 +52,13 @@ interface PartnerItem {
   pixKeyType?: PixKeyType | null;
   pixKey?: string | null;
   createdAt: string;
+  users?: Array<{
+    id: string;
+    email: string;
+    role: string;
+    isActive: boolean;
+    lastLoginAt?: string | null;
+  }>;
   productRules: Array<{
     id: string;
     productId: string;
@@ -111,8 +118,16 @@ export function WhiteLabels() {
     pixKeyType: 'CNPJ' as PixKeyType,
     pixKey: '',
     operationalStatus: 'ACTIVE' as PartnerItem['operationalStatus'],
+    initialPassword: '',
   });
   const [address, setAddress] = useState<AddressValue>(EMPTY_ADDR);
+  const [credentialsModal, setCredentialsModal] = useState<{
+    partnerName: string;
+    email: string;
+    initialPassword: string;
+    isReset?: boolean;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'email' | 'password' | 'all' | null>(null);
 
   const [ruleDrafts, setRuleDrafts] = useState<
     Record<string, { salePrice: string; partnerShareType: 'PERCENTAGE' | 'FIXED'; partnerShareValue: string; isEnabled: boolean }>
@@ -219,21 +234,63 @@ export function WhiteLabels() {
         pixKeyType: form.pixKey ? form.pixKeyType : null,
         pixKey: form.pixKey || null,
         operationalStatus: form.operationalStatus,
+        ...(!editing && form.initialPassword.trim() ? { initialPassword: form.initialPassword.trim() } : {}),
       };
       if (editing) {
         await api.put(`/api/admin/partners/${editing.id}`, payload);
-      } else {
-        await api.post('/api/admin/partners', payload);
+        return null;
       }
+      const { data } = await api.post<{
+        partner: PartnerItem;
+        credentials?: { email: string; initialPassword: string; role: string };
+      }>('/api/admin/partners', payload);
+      return {
+        partnerName: data.partner.siteName || data.partner.responsibleName,
+        credentials: data.credentials,
+      };
     },
-    onSuccess: () => {
-      toast.success(editing ? 'White Label atualizado.' : 'White Label cadastrado com sucesso.');
+    onSuccess: (result) => {
+      toast.success(editing ? 'White Label atualizado.' : 'White Label e acesso cadastrados com sucesso.');
       setShowForm(false);
       setEditing(null);
+      setForm((prev) => ({ ...prev, initialPassword: '' }));
+      if (result?.credentials) {
+        setCredentialsModal({
+          partnerName: result.partnerName,
+          email: result.credentials.email,
+          initialPassword: result.credentials.initialPassword,
+          isReset: false,
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: ['admin', 'white-labels'] });
     },
     onError: (err) => toast.error(getFriendlyErrorMessage(err)),
   });
+
+  const handleCopyCredentials = async (type: 'email' | 'password' | 'all') => {
+    if (!credentialsModal) return;
+    const loginUrl = `${window.location.origin}/login`;
+    const value =
+      type === 'email'
+        ? credentialsModal.email
+        : type === 'password'
+          ? credentialsModal.initialPassword
+          : `Acesso ao Painel do Parceiro — ${credentialsModal.partnerName}\nLink: ${loginUrl}\nE-mail: ${credentialsModal.email}\nSenha inicial: ${credentialsModal.initialPassword}`;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(type);
+      toast.success(
+        type === 'all'
+          ? 'Mensagem completa copiada! Agora é só enviar para o parceiro.'
+          : type === 'email'
+            ? 'E-mail copiado.'
+            : 'Senha inicial copiada.'
+      );
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch {
+      toast.error('Não foi possível copiar automaticamente.');
+    }
+  };
 
   const openParticipation = (wl: PartnerItem) => {
     setSelectedWl(wl);
@@ -323,6 +380,23 @@ export function WhiteLabels() {
                 className={inputClass}
               />
             </div>
+            {!editing && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Senha inicial (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={form.initialPassword}
+                  onChange={(e) => setForm({ ...form, initialPassword: e.target.value })}
+                  placeholder="Deixe em branco para gerar automaticamente"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  O acesso ao Painel do Parceiro será criado com o e-mail acima.
+                </p>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">Telefone *</label>
               <input
@@ -564,12 +638,65 @@ export function WhiteLabels() {
                       <td className="px-4 py-3 text-right tabular-nums text-slate-800">{wl._count.clients}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-slate-800">{wl._count.queries}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>
-                          {st.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>
+                            {st.label}
+                          </span>
+                          {wl.users && wl.users.length > 0 ? (
+                            <span className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                              Acesso ativo
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              Sem acesso
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const hasUser = Boolean(wl.users && wl.users.length > 0);
+                              setConfirmState({
+                                open: true,
+                                title: hasUser
+                                  ? `Redefinir senha de acesso de "${wl.siteName || wl.responsibleName}"?`
+                                  : `Gerar acesso inicial para "${wl.siteName || wl.responsibleName}"?`,
+                                description: hasUser
+                                  ? `Uma nova senha segura será gerada para o e-mail ${wl.responsibleEmail}. A senha anterior deixará de funcionar imediatamente.`
+                                  : `Será criado o usuário de acesso ao Painel do Parceiro usando o e-mail ${wl.responsibleEmail} e uma senha inicial segura será exibida para você copiar.`,
+                                confirmLabel: hasUser ? 'Gerar nova senha' : 'Criar acesso agora',
+                                variant: hasUser ? 'warning' : 'primary',
+                                action: async () => {
+                                  const { data } = await api.post<{
+                                    credentials: { email: string; initialPassword: string; created: boolean };
+                                  }>(`/api/admin/partners/${wl.id}/reset-access`);
+                                  setCredentialsModal({
+                                    partnerName: wl.siteName || wl.responsibleName,
+                                    email: data.credentials.email,
+                                    initialPassword: data.credentials.initialPassword,
+                                    isReset: !data.credentials.created,
+                                  });
+                                  toast.success(
+                                    data.credentials.created
+                                      ? 'Acesso do parceiro criado com sucesso.'
+                                      : 'Nova senha de acesso gerada com sucesso.'
+                                  );
+                                  void queryClient.invalidateQueries({ queryKey: ['admin', 'white-labels'] });
+                                },
+                              });
+                            }}
+                            className="rounded-lg p-1.5 text-slate-600 hover:bg-amber-50 hover:text-amber-700"
+                            title={
+                              wl.users && wl.users.length > 0
+                                ? 'Redefinir senha de acesso do parceiro'
+                                : 'Gerar usuário e senha inicial do parceiro'
+                            }
+                          >
+                            <KeyRound className="h-4 w-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openParticipation(wl)}
@@ -605,6 +732,7 @@ export function WhiteLabels() {
                                 pixKeyType: wl.pixKeyType || 'CNPJ',
                                 pixKey: wl.pixKey || '',
                                 operationalStatus: wl.operationalStatus,
+                                initialPassword: '',
                               });
                               setShowForm(true);
                             }}
@@ -758,6 +886,113 @@ export function WhiteLabels() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {credentialsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[1px]">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <KeyRound className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {credentialsModal.isReset ? 'Nova senha gerada' : 'Acesso do parceiro criado'}
+                  </h2>
+                  <p className="text-xs text-slate-500">{credentialsModal.partnerName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCredentialsModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Link de acesso
+                </p>
+                <p className="mt-0.5 break-all text-xs font-medium text-brand-navy">
+                  {window.location.origin}/login
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  E-mail de login
+                </p>
+                <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <span className="truncate text-sm font-semibold text-slate-900">
+                    {credentialsModal.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCredentials('email')}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-navy hover:bg-slate-100"
+                  >
+                    {copiedField === 'email' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copiar
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Senha inicial
+                </p>
+                <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <code className="font-mono text-sm font-bold tracking-wide text-slate-900">
+                    {credentialsModal.initialPassword}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCredentials('password')}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-navy hover:bg-slate-100"
+                  >
+                    {copiedField === 'password' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copiar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Por segurança, esta senha é exibida apenas agora. Copie e envie ao parceiro — caso precise depois, você pode gerar uma nova pelo ícone de chave na tabela.
+            </p>
+
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => void handleCopyCredentials('all')}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-red px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-red-hover"
+              >
+                {copiedField === 'all' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                <span>Copiar link, e-mail e senha</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCredentialsModal(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
