@@ -220,13 +220,6 @@ export function Financeiro() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Financeiro</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Centralize faturamento, recebimentos, faturas pós-pagas, custos de fornecedores e repasses aos parceiros.
-        </p>
-      </div>
-
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'overview', label: 'Visão Financeira', icon: Wallet },

@@ -36,16 +36,8 @@ export function MarketingParceiro() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Marketing — Divulgue e conquiste novos clientes!
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Compartilhe nossos materiais e utilize seu link exclusivo para atrair novos clientes.
-          </p>
-        </div>
-        {categories.length > 0 && (
+      {categories.length > 0 && (
+        <div className="flex justify-end">
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
@@ -58,8 +50,8 @@ export function MarketingParceiro() {
               </option>
             ))}
           </select>
-        )}
-      </div>
+        </div>
+      )}
 
       {!filtered.length ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">

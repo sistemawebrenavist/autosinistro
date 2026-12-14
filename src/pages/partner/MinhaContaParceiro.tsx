@@ -102,13 +102,6 @@ export function MinhaContaParceiro() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Minha Conta</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Mantenha seus dados cadastrais, conta bancária/Pix e segurança sempre atualizados.
-        </p>
-      </div>
-
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'pessoal', label: 'Dados Pessoais', icon: UserCircle2 },

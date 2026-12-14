@@ -29,12 +29,10 @@ const OCCURRENCE_LABELS: Record<string, string> = {
 
 export function VehicleIntelligenceView({
   endpoint,
-  title,
-  subtitle,
 }: {
   endpoint: string;
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
 }) {
   const [selectedState, setSelectedState] = useState('');
   const [selectedBrand, setSelectedBrand] = useState('');
@@ -58,11 +56,7 @@ export function VehicleIntelligenceView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-          <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
-        </div>
+      <div className="flex justify-end">
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-slate-400" />
           <select

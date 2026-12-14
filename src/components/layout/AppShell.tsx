@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
@@ -30,35 +30,169 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 interface NavItem {
   to: string;
   label: string;
+  title: string;
+  subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin/painel', label: 'Painel Geral', icon: Home },
-  { to: '/admin/clientes', label: 'Clientes', icon: Users },
-  { to: '/admin/white-labels', label: 'White Labels', icon: Building2 },
-  { to: '/admin/indicacoes', label: 'Indicação e Influenciadores', icon: Megaphone },
-  { to: '/admin/produtos', label: 'Produtos e Preços', icon: Package },
-  { to: '/admin/financeiro', label: 'Financeiro', icon: Wallet },
-  { to: '/admin/producao', label: 'Produção', icon: Activity },
-  { to: '/admin/inteligencia-veicular', label: 'Inteligência Veicular', icon: CarFront },
-  { to: '/admin/relatorios', label: 'Relatórios e Extratos', icon: FileSpreadsheet },
-  { to: '/admin/marketing-suporte', label: 'Marketing e Suporte', icon: Headphones },
-  { to: '/admin/auditoria', label: 'Auditoria', icon: ShieldCheck },
-  { to: '/admin/configuracoes', label: 'Configurações', icon: Settings },
+  {
+    to: '/admin/painel',
+    label: 'Painel Geral',
+    title: 'Painel Geral',
+    subtitle: 'Acompanhe o desempenho da plataforma e o resultado do seu negócio.',
+    icon: Home,
+  },
+  {
+    to: '/admin/clientes',
+    label: 'Clientes',
+    title: 'Clientes',
+    subtitle: 'Administre clientes Pessoa Física e Jurídica nas modalidades pré-pago e pós-pago.',
+    icon: Users,
+  },
+  {
+    to: '/admin/white-labels',
+    label: 'White Labels',
+    title: 'White Labels',
+    subtitle: 'Cadastre e administre operações parceiras com domínio próprio, identidade visual e participação individual.',
+    icon: Building2,
+  },
+  {
+    to: '/admin/indicacoes',
+    label: 'Indicação e Influenciadores',
+    title: 'Indicação e Influenciadores',
+    subtitle: 'Gerencie influenciadores, canais de divulgação, fila de aprovação, cupons e links exclusivos.',
+    icon: Megaphone,
+  },
+  {
+    to: '/admin/produtos',
+    label: 'Produtos e Preços',
+    title: 'Produtos e Preços',
+    subtitle: 'Administre os produtos oficiais, custos confidenciais de fornecedores e regras de margem.',
+    icon: Package,
+  },
+  {
+    to: '/admin/financeiro',
+    label: 'Financeiro',
+    title: 'Financeiro',
+    subtitle: 'Centralize faturamento, recebimentos, faturas pós-pagas, custos de fornecedores e repasses aos parceiros.',
+    icon: Wallet,
+  },
+  {
+    to: '/admin/producao',
+    label: 'Produção',
+    title: 'Produção',
+    subtitle: 'Acompanhe o volume operacional de consultas por produto, canal de origem e situação.',
+    icon: Activity,
+  },
+  {
+    to: '/admin/inteligencia-veicular',
+    label: 'Inteligência Veicular',
+    title: 'Inteligência Veicular',
+    subtitle: 'Estatísticas agregadas de ocorrências, marcas, modelos, anos e distribuição geográfica da plataforma.',
+    icon: CarFront,
+  },
+  {
+    to: '/admin/relatorios',
+    label: 'Relatórios e Extratos',
+    title: 'Relatórios e Extratos',
+    subtitle: 'Consulte o extrato detalhado das operações e exporte relatórios gerenciais em PDF e Excel.',
+    icon: FileSpreadsheet,
+  },
+  {
+    to: '/admin/marketing-suporte',
+    label: 'Marketing e Suporte',
+    title: 'Marketing e Suporte',
+    subtitle: 'Gerencie a galeria de divulgação dos parceiros, responda chamados e mantenha as dúvidas frequentes.',
+    icon: Headphones,
+  },
+  {
+    to: '/admin/auditoria',
+    label: 'Auditoria',
+    title: 'Auditoria',
+    subtitle: 'Registro protegido e imutável das operações administrativas, comerciais e financeiras.',
+    icon: ShieldCheck,
+  },
+  {
+    to: '/admin/configuracoes',
+    label: 'Configurações',
+    title: 'Configurações',
+    subtitle: 'Parâmetros institucionais, meios de pagamento (InfinitePay) e perfis de acesso.',
+    icon: Settings,
+  },
 ];
 
 const PARTNER_NAV: NavItem[] = [
-  { to: '/parceiro/painel', label: 'Painel de Controle', icon: LayoutDashboard },
-  { to: '/parceiro/clientes', label: 'Meus Clientes', icon: Users },
-  { to: '/parceiro/producao', label: 'Produção e Consultas', icon: Activity },
-  { to: '/parceiro/inteligencia-veicular', label: 'Inteligência Veicular', icon: CarFront },
-  { to: '/parceiro/relatorios', label: 'Relatórios', icon: BarChart3 },
-  { to: '/parceiro/financeiro', label: 'Financeiro', icon: Wallet },
-  { to: '/parceiro/marketing', label: 'Marketing', icon: Megaphone },
-  { to: '/parceiro/meu-link', label: 'Meu Link de Indicação', icon: Link2 },
-  { to: '/parceiro/minha-conta', label: 'Minha Conta', icon: UserCircle2 },
-  { to: '/parceiro/suporte', label: 'Suporte / Atendimento', icon: Headphones },
+  {
+    to: '/parceiro/painel',
+    label: 'Painel de Controle',
+    title: 'Painel de Controle',
+    subtitle: 'Acompanhe os resultados da sua operação em tempo real.',
+    icon: LayoutDashboard,
+  },
+  {
+    to: '/parceiro/clientes',
+    label: 'Meus Clientes',
+    title: 'Meus Clientes',
+    subtitle: 'Clientes vinculados à sua operação com documentos protegidos por privacidade.',
+    icon: Users,
+  },
+  {
+    to: '/parceiro/producao',
+    label: 'Produção e Consultas',
+    title: 'Produção e Consultas',
+    subtitle: 'Acompanhe cada consulta realizada pela sua operação e exporte em PDF ou Excel.',
+    icon: Activity,
+  },
+  {
+    to: '/parceiro/inteligencia-veicular',
+    label: 'Inteligência Veicular',
+    title: 'Inteligência Veicular e Geográfica',
+    subtitle: 'Conheça o perfil dos veículos pesquisados pelos seus clientes, ocorrências e distribuição por estado.',
+    icon: CarFront,
+  },
+  {
+    to: '/parceiro/relatorios',
+    label: 'Relatórios',
+    title: 'Relatórios',
+    subtitle: 'Consulte e exporte relatórios da sua produção comercial em PDF e Excel.',
+    icon: BarChart3,
+  },
+  {
+    to: '/parceiro/financeiro',
+    label: 'Financeiro',
+    title: 'Financeiro',
+    subtitle: 'Acompanhe seus ganhos, extrato financeiro e solicite o recebimento do seu saldo disponível.',
+    icon: Wallet,
+  },
+  {
+    to: '/parceiro/marketing',
+    label: 'Marketing',
+    title: 'Marketing',
+    subtitle: 'Materiais prontos para divulgar sua operação e conquistar novos clientes.',
+    icon: Megaphone,
+  },
+  {
+    to: '/parceiro/meu-link',
+    label: 'Meu Link de Indicação',
+    title: 'Meu Link de Indicação',
+    subtitle: 'Compartilhe seu endereço exclusivo e acompanhe acessos, cadastros e resultados financeiros.',
+    icon: Link2,
+  },
+  {
+    to: '/parceiro/minha-conta',
+    label: 'Minha Conta',
+    title: 'Minha Conta',
+    subtitle: 'Mantenha seus dados cadastrais, conta bancária/Pix e segurança sempre atualizados.',
+    icon: UserCircle2,
+  },
+  {
+    to: '/parceiro/suporte',
+    label: 'Suporte / Atendimento',
+    title: 'Suporte e Atendimento',
+    subtitle: 'Abra chamados com a equipe AutoSinistros, acompanhe o andamento e consulte dúvidas frequentes.',
+    icon: Headphones,
+  },
 ];
 
 function getInitials(name?: string | null, fallback = 'AD'): string {
@@ -73,12 +207,16 @@ export function AppShell({ mode }: { mode: 'admin' | 'partner' }) {
   const { user, logout } = useAuth();
   const { brand } = useBrand();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const isAdmin = mode === 'admin';
   const navItems = isAdmin ? ADMIN_NAV : PARTNER_NAV;
+  const activeNav =
+    navItems.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) ||
+    navItems[0];
   const roleSubtitle = isAdmin
     ? 'Super Admin'
     : user?.role === 'REFERRAL_PARTNER'
@@ -251,9 +389,10 @@ export function AppShell({ mode }: { mode: 'admin' | 'partner' }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F1F5F9]">
-      {/* Barra superior full-width (Foto 1 e Foto 2) */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:px-6">
-        <div className="flex items-center gap-3">
+      {/* Barra superior full-width com título dinâmico da seção ativa */}
+      <header className="sticky top-0 z-30 flex h-16 items-center border-b border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        {/* Coluna da Logo alinhada à largura da sidebar (w-60) no desktop */}
+        <div className="flex shrink-0 items-center gap-3 px-4 lg:w-60 lg:border-r lg:border-slate-100">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -263,22 +402,32 @@ export function AppShell({ mode }: { mode: 'admin' | 'partner' }) {
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link to={isAdmin ? '/admin/painel' : '/parceiro/painel'} className="flex items-center gap-3">
+          <Link to={isAdmin ? '/admin/painel' : '/parceiro/painel'} className="flex items-center gap-2.5">
             <img
               src={brand.logoUrl || '/logo-autosinistros.png'}
               alt={brand.siteName}
-              className="h-10 w-auto max-w-[180px] object-contain"
+              className="h-10 w-auto max-w-[168px] object-contain"
             />
           </Link>
-
-          {!isAdmin && (
-            <span className="hidden rounded-md bg-[#D41724] px-3 py-1 text-xs font-semibold text-white shadow-sm sm:inline-flex">
-              Painel do Parceiro
-            </span>
-          )}
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Área central do Navbar: Título + Subtítulo da rota ativa + Ações do usuário */}
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 lg:px-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="truncate text-base font-bold tracking-tight text-[#10203D] sm:text-lg">
+                {activeNav.title}
+              </h1>
+              {!isAdmin && (
+                <span className="hidden shrink-0 rounded-md bg-[#D41724] px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm md:inline-flex">
+                  Painel do Parceiro
+                </span>
+              )}
+            </div>
+            <p className="hidden truncate text-xs text-slate-500 sm:block">{activeNav.subtitle}</p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
           <Link
             to={isAdmin ? '/admin/marketing-suporte' : '/parceiro/suporte'}
             className="relative rounded-full p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
@@ -336,6 +485,7 @@ export function AppShell({ mode }: { mode: 'admin' | 'partner' }) {
                 </div>
               </>
             )}
+          </div>
           </div>
         </div>
       </header>

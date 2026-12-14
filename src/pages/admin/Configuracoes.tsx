@@ -124,13 +124,6 @@ export function Configuracoes() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Configurações</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Parâmetros institucionais, meios de pagamento (InfinitePay) e perfis de acesso.
-        </p>
-      </div>
-
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'company', label: 'Dados da Empresa', icon: Building },

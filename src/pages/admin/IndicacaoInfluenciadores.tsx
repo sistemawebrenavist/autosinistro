@@ -218,13 +218,6 @@ export function IndicacaoInfluenciadores() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Indicação e Influenciadores</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Gerencie influenciadores, canais de divulgação, fila de aprovação, cupons e links exclusivos.
-        </p>
-      </div>
-
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'influencers', label: 'Influenciadores e Parceiros', icon: Megaphone },

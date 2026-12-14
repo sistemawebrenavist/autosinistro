@@ -46,13 +46,6 @@ export function SuporteParceiro() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Suporte e Atendimento</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Abra chamados com a equipe AutoSinistros, acompanhe o andamento e consulte dúvidas frequentes.
-        </p>
-      </div>
-
       <form
         onSubmit={(e) => {
           e.preventDefault();

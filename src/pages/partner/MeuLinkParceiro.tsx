@@ -40,13 +40,6 @@ export function MeuLinkParceiro() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Meu Link de Indicação</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Compartilhe seu endereço exclusivo e acompanhe acessos, cadastros e resultados financeiros.
-        </p>
-      </div>
-
       <div className="rounded-xl border border-slate-200 bg-white p-6">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <Link2 className="h-4 w-4 text-brand-red" />

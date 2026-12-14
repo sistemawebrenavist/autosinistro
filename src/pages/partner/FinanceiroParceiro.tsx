@@ -73,13 +73,7 @@ export function FinanceiroParceiro() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Financeiro</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Acompanhe seus ganhos, extrato financeiro e solicite o recebimento do seu saldo disponível.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => setShowRequestBox((v) => !v)}

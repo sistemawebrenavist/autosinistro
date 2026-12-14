@@ -89,13 +89,7 @@ export function ProducaoParceiro() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Produção e Consultas</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Acompanhe cada consulta realizada pela sua operação e exporte em PDF ou Excel.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <div className="flex gap-2">
           <button
             type="button"

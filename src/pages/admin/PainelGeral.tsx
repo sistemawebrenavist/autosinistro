@@ -262,15 +262,8 @@ export function PainelGeral() {
 
   return (
     <div className="space-y-5">
-      {/* Cabeçalho + Seletor de Período (Foto 1) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#10203D]">Painel Geral</h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Acompanhe o desempenho da plataforma e o resultado do seu negócio.
-          </p>
-        </div>
-
+      {/* Seletor de Período */}
+      <div className="flex justify-end">
         <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
           <Calendar className="h-4 w-4 text-slate-500" />
           <select

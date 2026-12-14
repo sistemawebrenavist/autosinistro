@@ -312,13 +312,7 @@ export function WhiteLabels() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">White Labels</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Cadastre e administre operações parceiras com domínio próprio, identidade visual e participação financeira individual.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => {

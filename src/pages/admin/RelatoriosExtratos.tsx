@@ -114,13 +114,7 @@ export function RelatoriosExtratos() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Relatórios e Extratos</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Consulte o extrato detalhado das operações e exporte relatórios gerenciais em PDF e Excel.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

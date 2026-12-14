@@ -252,13 +252,7 @@ export function ProdutosPrecos() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Produtos e Preços</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Administre os produtos oficiais, custos confidenciais de fornecedores e regras de margem.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
           <Lock className="h-3.5 w-3.5" />
           <span>Custos internos visíveis apenas ao Super Administrador</span>

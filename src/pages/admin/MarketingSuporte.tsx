@@ -105,13 +105,6 @@ export function MarketingSuporte() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Marketing e Suporte</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Gerencie a galeria de divulgação dos parceiros, responda chamados e mantenha as dúvidas frequentes.
-        </p>
-      </div>
-
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'marketing', label: 'Materiais de Marketing', icon: Megaphone },

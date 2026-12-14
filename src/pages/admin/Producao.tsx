@@ -51,13 +51,7 @@ export function Producao() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Produção</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Acompanhe o volume operacional de consultas por produto, canal de origem e situação.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="date"
